@@ -925,11 +925,11 @@ function ContactSection() {
     setErrorEnvio('');
 
     if (formData.nombre.trim().length < 2) {
-      setErrorEnvio('Escribí tu nombre completo.');
+      setErrorEnvio('Escribe tu nombre completo.');
       return;
     }
     if (!telefonoValido(formData.telefono)) {
-      setErrorEnvio('Revisá el teléfono: debe tener al menos 6 dígitos.');
+      setErrorEnvio('Revisa el teléfono: debe tener al menos 6 dígitos.');
       return;
     }
     if (!correoValido(formData.correo)) {

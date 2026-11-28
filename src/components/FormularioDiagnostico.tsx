@@ -6,7 +6,7 @@ const PREGUNTAS = [
   {
     key: 'dolor',
     titulo: '¿Qué te está frenando hoy en tu negocio?',
-    ayuda: 'Contanos con tus palabras qué te molesta o qué no funciona.',
+    ayuda: 'Cuéntanos con tus palabras qué te molesta o qué no funciona.',
     placeholder: 'Ejemplo: pierdo clientes porque no tengo página web...',
   },
   {
@@ -17,7 +17,7 @@ const PREGUNTAS = [
   },
   {
     key: 'impacto',
-    titulo: '¿Qué pasa si no lo resolvés en los próximos 3 meses?',
+    titulo: '¿Qué pasa si no lo resuelves en los próximos 3 meses?',
     ayuda: 'Queremos entender qué tan urgente es para ti.',
     placeholder: 'Ejemplo: sigo perdiendo ventas cada mes...',
   },
@@ -64,11 +64,11 @@ export default function FormularioDiagnostico() {
     setError('');
 
     if (nombre.trim().length < 2) {
-      setError('Escribí tu nombre completo.');
+      setError('Escribe tu nombre completo.');
       return;
     }
     if (!telefonoValido(telefono)) {
-      setError('Revisá el teléfono: debe tener al menos 6 dígitos.');
+      setError('Revisa el teléfono: debe tener al menos 6 dígitos.');
       return;
     }
     if (!respuestas.dolor.trim()) {
@@ -209,7 +209,7 @@ export default function FormularioDiagnostico() {
           <div>
             <label htmlFor="inversion" className="block text-sm font-medium text-slate-300 mb-1">
               <span className="text-cyan-400 font-bold mr-2">4.</span>
-              ¿Cuánto podés invertir en este proyecto?
+              ¿Cuánto puedes invertir en este proyecto?
             </label>
             <p className="text-xs text-slate-500 mb-2">
               Nos ayuda a proponerte algo realista, sin hacerte perder tiempo.
@@ -220,7 +220,7 @@ export default function FormularioDiagnostico() {
               onChange={(e) => setInversion(e.target.value)}
               className="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-white focus:border-neon-violet focus:outline-none focus:ring-1 focus:ring-neon-violet transition"
             >
-              <option value="" className="bg-dark-800">Elegí una opción</option>
+              <option value="" className="bg-dark-800">Elige una opción</option>
               {INVERSIONES.map((op) => (
                 <option key={op} value={op} className="bg-dark-800">{op}</option>
               ))}
@@ -230,7 +230,7 @@ export default function FormularioDiagnostico() {
           <div>
             <label htmlFor="horario" className="block text-sm font-medium text-slate-300 mb-1">
               <span className="text-cyan-400 font-bold mr-2">5.</span>
-              ¿Cuándo preferís que te contactemos?
+              ¿Cuándo prefieres que te contactemos?
             </label>
             <select
               id="horario"
@@ -238,7 +238,7 @@ export default function FormularioDiagnostico() {
               onChange={(e) => setHorario(e.target.value)}
               className="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-white focus:border-neon-violet focus:outline-none focus:ring-1 focus:ring-neon-violet transition"
             >
-              <option value="" className="bg-dark-800">Elegí una opción</option>
+              <option value="" className="bg-dark-800">Elige una opción</option>
               {HORARIOS.map((op) => (
                 <option key={op} value={op} className="bg-dark-800">{op}</option>
               ))}

@@ -91,12 +91,12 @@ export async function enviarFormulario(datos: Record<string, unknown>): Promise<
 export function mensajeDeError(motivo: string): string {
   switch (motivo) {
     case 'limite':
-      return 'Has enviado varios mensajes seguidos. Esperá unos minutos y volvé a intentar.';
+      return 'Has enviado varios mensajes seguidos. Espera unos minutos y vuelve a intentar.';
     case 'red':
-      return 'No hay conexión. Revisá tu internet y volvé a intentar.';
+      return 'No hay conexión. Revisa tu internet y vuelve a intentar.';
     case 'validacion':
-      return 'Revisá los datos: el teléfono debe tener al menos 6 dígitos.';
+      return 'Revisa los datos: el teléfono debe tener al menos 6 dígitos.';
     default:
-      return 'No pudimos enviar tu mensaje. Escribinos por WhatsApp mientras lo resolvemos.';
+      return 'No pudimos enviar tu mensaje. Escríbenos por WhatsApp mientras lo resolvemos.';
   }
 }

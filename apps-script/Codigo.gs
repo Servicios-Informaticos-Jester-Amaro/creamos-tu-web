@@ -5,6 +5,7 @@
  */
 
 const AGENCIA = 'creamostuwebve@gmail.com';
+const ID_DOCUMENTO = '1zuCWJV71KHfM4WsGsjmTlQCi9tQ4Oq3-WCQEpbjpT04';
 const HOJA_CONTACTOS = 'Contactos';
 const HOJA_DIAGNOSTICOS = 'Diagnosticos';
 
@@ -15,7 +16,9 @@ const ENCABEZADOS = {
 
 /** Devuelve la hoja por nombre; la crea con encabezados si no existe. */
 function getHoja(nombre) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  // openById funciona aunque nadie tenga el documento abierto.
+  // getActiveSpreadsheet() devuelve null cuando el script corre desde la web.
+  const ss = SpreadsheetApp.openById(ID_DOCUMENTO);
   let hoja = ss.getSheetByName(nombre);
   if (!hoja) {
     hoja = ss.insertSheet(nombre);
