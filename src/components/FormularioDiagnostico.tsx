@@ -157,6 +157,12 @@ export default function FormularioDiagnostico() {
             className="absolute opacity-0 pointer-events-none -z-10 h-0 w-0"
           />
 
+          <div className="rounded-lg border border-neon-violet/30 bg-neon-violet/5 px-4 py-3">
+            <p className="text-sm text-slate-300">
+              Los campos marcados con <span className="text-neon-violet font-bold">*</span> son obligatorios.
+            </p>
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="nombre" className="block text-sm font-medium text-slate-300 mb-2">
