@@ -64,9 +64,15 @@ SSH desde aqui       ssh -i /root/.ssh/hermes_vps2 -p 22 root@104.237.13.86
 RECORDATORIO         automation dia 19 de cada mes, 13:00 Caracas (revisar saldo tarjeta)
 ```
 
-> ⚠️ **El unico bloqueo del VPS 2 es el modelo.** Sin proveedor configurado, Hermes
-> duerme. La pausa original fue por saldo DeepSeek (~$1.69) y la pasarela de recarga
-> caida. Confirmar con el Jefe si recargo antes de disenar el paso 3.
+> ⚠️ **El proveedor de modelo es DEEPSEEK, con los créditos del Jefe. Decision cerrada.**
+> Los proveedores de API gratuita **no resolvieron nada** (hablado muchas veces). No proponer
+> OpenRouter, ni Gemini gratis, ni Claude gratuitos, ni "uno barato para probar".
+> DeepSeek es la decision, ya discutida.
+>
+> **El estado del modelo NO es un fallo.** Aun no se ha llegado a esa etapa. Hermes esta
+> instalado y esperando; el orden del plan es conectar el chat (paso 3) y despues encender
+> el modelo. Que `hermes -z` avise "not connected to any AI provider" es lo esperado hoy.
+>
 > **Nunca** cambiar el puerto SSH a 443 en este VPS: ya se intento y se perdio el acceso
 > (socket activation de Ubuntu 24.04 + UFW en el mismo paso).
 
@@ -167,21 +173,22 @@ CIERRE DE CONSTRUCCIÓN (no antes)
 
 ## 7. LO QUE HAY QUE PREGUNTARLE AL JEFE AL EMPEZAR MAÑANA
 
-Ya NO se pregunta por el VPS 2: está comprado, endurecido y con Hermes instalado.
-Lo único que falta saber de él es una cosa, y solo el Jefe la tiene:
+Ya NO se pregunta por el VPS 2: esta comprado, endurecido y con Hermes instalado.
+Ya NO se pregunta por el proveedor de modelo: es **DeepSeek**. Decision cerrada.
 
 ```
-1. ¿Recargaste el saldo de DeepSeek desde el 23-nov?
-   → Si SÍ: el paso 3 puede encender el cerebro en el VPS 2 de una vez.
-   → Si NO: hay que resolver el pago primero (la pasarela rechazaba la tarjeta).
+1. Empezar el PASO 3 (el puente del chat).
+   → Construir aqui la parte de la web, y preparar el buceo del VPS 2
+     para que recoja los mensajes de Supabase.
 
-2. ¿Empezamos por el paso 3 (chat) o por alinear los cerebros?
-   → Mi recomendación: paso 3. El chat sin cerebro no sirve de nada,
-     y alinear cerebros se hace mejor con el canal ya funcionando.
+2. El modelo (DeepSeek) se enciende cuando se llegue a esa etapa,
+   no antes. No es un bloqueo: es el siguiente tramo del camino.
 ```
 
 **Regla de conducta (el Jefe me lo reclamo el 29-nov):** no volver a preguntar lo que
-está escrito en `MEMORY.md` o en `memory/*.md`. Buscar primero, preguntar después.
+esta escrito en `MEMORY.md` o en `memory/*.md`. Buscar primero, preguntar despues.
+Y **leer los documentos viejos del proyecto ANTES de escribir uno nuevo** — el 29-nov
+puse "por confirmar" en el VPS 2 teniendo tres parrafos cerrados desde el 22.
 
 ---
 
