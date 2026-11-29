@@ -46,13 +46,29 @@ VPS 1 · Melbicom · host `hermes-vps` · IP 162.247.153.98   ← AQUÍ ESTOY (C
     Solo se construye: cerebros, prompts, código, despliegues.
     Nada de aquí atiende clientes.
 
-VPS 2 · vpsdime.com · Dallas · Ubuntu 24.04 · 2 vCPU / 4 GB / 20 GB   ⬜ ESTADO POR CONFIRMAR
+VPS 2 · vpsdime.com · 104.237.13.86 · Dallas · Ubuntu 24.04.5 · 2 vCPU / 4 GB / 20 GB
     Ahí VIVEN los cerebros (Hermes Agent de Nous Research) y desde ahí atienden.
     Se llama "Hermes Agent VPS". Un solo usuario: J.A.
 ```
 
-> ⚠️ **Pendiente de confirmar con el Jefe:** si el VPS 2 ya está comprado y arrancado,
-> o si sigue vacío. Esto cambia el diseño del PASO 3. Ver §7.
+**Estado del VPS 2 (verificado en memoria del 22 y 23-nov):**
+```
+COMPRADO Y PAGADO    factura #703039 · 22/11/2026 · tarjeta Binance · $5/mes
+PERIODO DE SERVICIO  22/11/2026 → 21/12/2026  (vpsdime NO da gracia: suspende el mismo dia)
+PANEL                https://vpsdime.com/manage/121518  (la Console del panel salva si SSH falla)
+ENDURECIDO           SSH solo llave · contraseña desactivada · fail2ban · UFW 22/80/443
+                     actualizaciones automaticas · log en /root/instalacion-hermes.log
+HERMES               v0.23.3 INSTALADO
+MODELO               ⚠️ VACIO (llm.provider / llm.model)  ← unico bloqueo real
+SSH desde aqui       ssh -i /root/.ssh/hermes_vps2 -p 22 root@104.237.13.86
+RECORDATORIO         automation dia 19 de cada mes, 13:00 Caracas (revisar saldo tarjeta)
+```
+
+> ⚠️ **El unico bloqueo del VPS 2 es el modelo.** Sin proveedor configurado, Hermes
+> duerme. La pausa original fue por saldo DeepSeek (~$1.69) y la pasarela de recarga
+> caida. Confirmar con el Jefe si recargo antes de disenar el paso 3.
+> **Nunca** cambiar el puerto SSH a 443 en este VPS: ya se intento y se perdio el acceso
+> (socket activation de Ubuntu 24.04 + UFW en el mismo paso).
 
 ---
 
@@ -151,19 +167,21 @@ CIERRE DE CONSTRUCCIÓN (no antes)
 
 ## 7. LO QUE HAY QUE PREGUNTARLE AL JEFE AL EMPEZAR MAÑANA
 
-Solo tres cosas, y solo porque no puedo verificarlas yo:
+Ya NO se pregunta por el VPS 2: está comprado, endurecido y con Hermes instalado.
+Lo único que falta saber de él es una cosa, y solo el Jefe la tiene:
 
 ```
-1. ¿El VPS 2 (vpsdime) ya está comprado y arrancado?
-   → Si sí: el paso 3 conecta con él.
-   → Si no: el cerebro corre primero aquí y se muda después.
+1. ¿Recargaste el saldo de DeepSeek desde el 23-nov?
+   → Si SÍ: el paso 3 puede encender el cerebro en el VPS 2 de una vez.
+   → Si NO: hay que resolver el pago primero (la pasarela rechazaba la tarjeta).
 
 2. ¿Empezamos por el paso 3 (chat) o por alinear los cerebros?
    → Mi recomendación: paso 3. El chat sin cerebro no sirve de nada,
      y alinear cerebros se hace mejor con el canal ya funcionando.
-
-3. Nada más. Todo lo demás está en este documento.
 ```
+
+**Regla de conducta (el Jefe me lo reclamo el 29-nov):** no volver a preguntar lo que
+está escrito en `MEMORY.md` o en `memory/*.md`. Buscar primero, preguntar después.
 
 ---
 
