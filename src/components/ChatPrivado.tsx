@@ -31,7 +31,15 @@ const RESPUESTAS_PUENTE = [
  * se reinicia el contador y se responde UNA sola vez a todo.
  * Es el mismo criterio de WhatsApp / Telegram.
  */
-const ESPERA_AGRUPAR_MS = 6000;
+const ESPERA_AGRUPAR_MS = 7000;
+
+/**
+ * Tiempo que quedan los puntitos "escribiendo" en pantalla.
+ * Es largo a proposito: da tiempo a que el cliente escriba otra cosa
+ * y, si lo hace, la respuesta se cancela antes de salir.
+ */
+const PUNTITOS_MIN_MS = 3500;
+const PUNTITOS_VAR_MS = 2000;
 
 function esperar(ms: number) {
   return new Promise<void>((r) => setTimeout(r, ms));
@@ -142,16 +150,12 @@ export default function ChatPrivado() {
     if (miTurno !== turno.current) return;
 
     setEscribiendo(true);
-    await esperar(1200 + Math.random() * 1100);
+    await esperar(PUNTITOS_MIN_MS + Math.random() * PUNTITOS_VAR_MS);
+    setEscribiendo(false);
 
     // Si el cliente volvio a escribir mientras pensaba, no contestamos:
     // su nuevo mensaje ya reprogramo otro turno.
-    if (miTurno !== turno.current) {
-      setEscribiendo(false);
-      return;
-    }
-
-    setEscribiendo(false);
+    if (miTurno !== turno.current) return;
 
     const lead = convRef.current?.lead;
     if (!lead) return;
