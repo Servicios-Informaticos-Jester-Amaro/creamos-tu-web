@@ -61,6 +61,25 @@ export default function ChatPrivado() {
     }
   }, [conv, escribiendo]);
 
+  // En movil, cuando el teclado se abre o cierra, la ventana cambia de alto.
+  // Hay que volver a bajar la vista para que el ultimo mensaje no quede tapado.
+  useEffect(() => {
+    const bajar = () => {
+      requestAnimationFrame(() => {
+        if (fondoRef.current) {
+          fondoRef.current.scrollTop = fondoRef.current.scrollHeight;
+        }
+      });
+    };
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', bajar);
+    window.addEventListener('resize', bajar);
+    return () => {
+      vv?.removeEventListener('resize', bajar);
+      window.removeEventListener('resize', bajar);
+    };
+  }, []);
+
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     const limpio = texto.trim();
@@ -101,7 +120,7 @@ export default function ChatPrivado() {
   }
 
   return (
-    <div className="min-h-screen chat-fondo flex flex-col">
+    <div className="chat-pantalla chat-fondo flex flex-col">
       <header className="sticky top-0 z-10 border-b border-white/10 bg-dark-800/80 backdrop-blur">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
           <a
@@ -122,7 +141,7 @@ export default function ChatPrivado() {
         </div>
       </header>
 
-      <div ref={fondoRef} className="flex-1 overflow-y-auto">
+      <div ref={fondoRef} className="flex-1 overflow-y-auto overscroll-contain">
         <div className="max-w-3xl mx-auto px-4 py-6 space-y-3">
           {conv?.mensajes.map((m) => (
             <div
@@ -157,7 +176,7 @@ export default function ChatPrivado() {
 
       <form
         onSubmit={enviar}
-        className="sticky bottom-0 border-t border-white/10 bg-dark-800/90 backdrop-blur"
+        className="chat-barra border-t border-white/10 bg-dark-800/90 backdrop-blur"
       >
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-end gap-2">
           <label htmlFor="mensaje" className="sr-only">
