@@ -1,15 +1,18 @@
 /**
  * Conversaciones del chat privado.
  *
- * Camino B (decidido 2026-11-29): la landing NO habla directo con el VPS 2.
- * La landing escribe el mensaje en esta "cola" y recoge la respuesta.
+ * Dos modos, sin que los componentes se enteren:
  *
- * Por ahora la cola vive en localStorage para poder mostrar el chat
- * funcionando antes de tener el puente real con el VPS 2. Cuando exista
- * el backend, solo se cambia este archivo: los componentes no se tocan.
+ *   SERVIDOR  hay VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
+ *             -> escribe en Supabase, cualquier dispositivo ve el hilo
+ *
+ *   LOCAL     faltan las variables o la base no responde
+ *             -> usa localStorage, como antes
  *
  * Cada conversacion es independiente: 50 clientes = 50 hilos vivos.
  */
+
+import { baseDisponible, supabase } from './supabase';
 
 export type Autor = 'cliente' | 'cerebro';
 
@@ -33,6 +36,10 @@ export interface Conversacion {
 const CLAVE = 'ctw_conversaciones_v1';
 const CLAVE_ACTIVA = 'ctw_conversacion_activa';
 
+/* ------------------------------------------------------------------ */
+/* Modo local (respaldo)                                              */
+/* ------------------------------------------------------------------ */
+
 function leerTodas(): Record<string, Conversacion> {
   try {
     const crudo = localStorage.getItem(CLAVE);
@@ -51,6 +58,10 @@ function guardarTodas(todas: Record<string, Conversacion>): void {
     /* cuota llena o modo privado: la conversacion sigue en memoria */
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Identificadores                                                     */
+/* ------------------------------------------------------------------ */
 
 /** Genera un lead_id con el mismo formato que usa el Recepcionista: L-AAAAMMDD-HHMM-XXXX */
 export function nuevoLeadId(): string {
@@ -71,6 +82,168 @@ export function leadValido(lead: string): boolean {
   return /^L-\d{8}-\d{4}-[A-Z0-9]{4}$/.test(lead);
 }
 
+/* ------------------------------------------------------------------ */
+/* Lectura                                                             */
+/* ------------------------------------------------------------------ */
+
+interface FilaMensaje {
+  id: number;
+  lead_id: string;
+  autor: Autor;
+  texto: string;
+  creada: string;
+}
+
+/** Trae el hilo completo desde Supabase. Devuelve null si falla. */
+async function leerDeBase(lead: string): Promise<Conversacion | null> {
+  if (!supabase) return null;
+
+  const { data: cabecera, error: errCab } = await supabase
+    .from('conversaciones')
+    .select('lead_id, titulo, creada, actualizada')
+    .eq('lead_id', lead)
+    .maybeSingle();
+
+  if (errCab) return null;
+
+  if (!cabecera) {
+    // El cliente entro con un enlace que aun no existe en la base.
+    return null;
+  }
+
+  const { data: filas, error: errMsg } = await supabase
+    .from('mensajes')
+    .select('id, lead_id, autor, texto, creada')
+    .eq('lead_id', lead)
+    .order('creada', { ascending: true });
+
+  if (errMsg) return null;
+
+  const mensajes: Mensaje[] = (filas as FilaMensaje[] | null ?? []).map((f) => ({
+    id: String(f.id),
+    autor: f.autor,
+    texto: f.texto,
+    ts: new Date(f.creada).getTime(),
+  }));
+
+  return {
+    lead: cabecera.lead_id,
+    titulo: cabecera.titulo,
+    mensajes,
+    creada: new Date(cabecera.creada).getTime(),
+    actualizada: new Date(cabecera.actualizada).getTime(),
+  };
+}
+
+/** Obtiene la conversacion: primero la base, luego el navegador. */
+export async function obtenerConversacionRemota(lead: string): Promise<Conversacion | null> {
+  if (baseDisponible) {
+    const deBase = await leerDeBase(lead);
+    if (deBase) return deBase;
+  }
+  return leerTodas()[lead] ?? null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Escritura                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Crea la conversacion con el saludo del cerebro. */
+export async function crearConversacionRemota(
+  lead: string,
+  saludo: string,
+): Promise<Conversacion> {
+  const ahora = Date.now();
+
+  if (baseDisponible && supabase) {
+    const { error: errCab } = await supabase
+      .from('conversaciones')
+      .insert({ lead_id: lead, titulo: 'Visitante', origen: 'chat' });
+
+    // 23505 = ya existe: el cliente recargo la pagina, no es un error.
+    if (!errCab || errCab.code === '23505') {
+      const { data: fila, error: errMsg } = await supabase
+        .from('mensajes')
+        .insert({ lead_id: lead, autor: 'cerebro', texto: saludo })
+        .select('id, creada')
+        .maybeSingle();
+
+      if (!errMsg && fila) {
+        return {
+          lead,
+          titulo: 'Visitante',
+          mensajes: [
+            { id: String(fila.id), autor: 'cerebro', texto: saludo, ts: new Date(fila.creada).getTime() },
+          ],
+          creada: ahora,
+          actualizada: ahora,
+        };
+      }
+    }
+    // Si algo fallo, caemos al modo local mas abajo.
+  }
+
+  return crearConversacion(lead, saludo);
+}
+
+/**
+ * Agrega un mensaje. Devuelve la conversacion actualizada o null.
+ * `tituloSugerido` lo usa el detector de nombres para el panel.
+ */
+export async function agregarMensajeRemoto(
+  lead: string,
+  autor: Autor,
+  texto: string,
+  tituloSugerido?: string | null,
+): Promise<Conversacion | null> {
+  if (baseDisponible && supabase) {
+    const { data: fila, error } = await supabase
+      .from('mensajes')
+      .insert({ lead_id: lead, autor, texto })
+      .select('id, creada')
+      .maybeSingle();
+
+    if (!error && fila) {
+      const parche: Record<string, unknown> = { actualizada: new Date().toISOString() };
+      if (tituloSugerido) parche.titulo = tituloSugerido;
+
+      await supabase.from('conversaciones').update(parche).eq('lead_id', lead);
+
+      const completa = await leerDeBase(lead);
+      if (completa) return completa;
+    }
+    // Si fallo, escribimos tambien en local para no perder el texto.
+  }
+
+  return agregarMensaje(lead, autor, texto);
+}
+
+/** Lista de conversaciones para el panel: primero la base, luego el navegador. */
+export async function listarConversacionesRemotas(): Promise<Conversacion[]> {
+  if (baseDisponible && supabase) {
+    const { data, error } = await supabase
+      .from('conversaciones')
+      .select('lead_id, titulo, creada, actualizada')
+      .order('actualizada', { ascending: false })
+      .limit(200);
+
+    if (!error && data) {
+      return data.map((c) => ({
+        lead: c.lead_id,
+        titulo: c.titulo,
+        mensajes: [],
+        creada: new Date(c.creada).getTime(),
+        actualizada: new Date(c.actualizada).getTime(),
+      }));
+    }
+  }
+  return listarConversaciones();
+}
+
+/* ------------------------------------------------------------------ */
+/* Modo local (compatibilidad con el codigo anterior)                  */
+/* ------------------------------------------------------------------ */
+
 export function obtenerConversacion(lead: string): Conversacion | null {
   return leerTodas()[lead] ?? null;
 }
@@ -80,14 +253,7 @@ export function crearConversacion(lead: string, saludo: string): Conversacion {
   const conv: Conversacion = {
     lead,
     titulo: 'Visitante',
-    mensajes: [
-      {
-        id: `${ahora}-apertura`,
-        autor: 'cerebro',
-        texto: saludo,
-        ts: ahora,
-      },
-    ],
+    mensajes: [{ id: `${ahora}-apertura`, autor: 'cerebro', texto: saludo, ts: ahora }],
     creada: ahora,
     actualizada: ahora,
   };
@@ -106,7 +272,6 @@ export function agregarMensaje(lead: string, autor: Autor, texto: string): Conve
   conv.mensajes.push({ id: `${ts}-${autor}`, autor, texto, ts });
   conv.actualizada = ts;
 
-  // Si el cliente dijo su nombre en los primeros mensajes, sirve de titulo en el panel.
   if (autor === 'cliente' && conv.titulo === 'Visitante') {
     const nombre = detectarNombre(texto);
     if (nombre) conv.titulo = nombre;
@@ -142,7 +307,7 @@ export function conversacionActiva(): string | null {
  * o un primer mensaje corto que parece solo un nombre.
  * No pretende ser perfecto: es solo la etiqueta del panel.
  */
-function detectarNombre(texto: string): string | null {
+export function detectarNombre(texto: string): string | null {
   const limpio = texto.trim().replace(/[.,!¡¿?]/g, '');
   const patrones = [
     /(?:me llamo|mi nombre es|soy)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ]+(?:\s+[A-Za-zÁÉÍÓÚÑáéíóúñ]+)?)/i,
@@ -165,16 +330,19 @@ function capitalizar(s: string): string {
     .join(' ');
 }
 
+/* ------------------------------------------------------------------ */
+/* Fechas en hora de Venezuela                                         */
+/* ------------------------------------------------------------------ */
+
 /** Devuelve la clave de dia en hora de Venezuela (para separar "Hoy" / "Ayer"). */
 export function diaDe(ts: number): string {
   const d = new Date(ts);
-  const partes = new Intl.DateTimeFormat('en-CA', {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Caracas',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).format(d);
-  return partes;
 }
 
 /** Hora corta HH:MM en hora de Venezuela. */

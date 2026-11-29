@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Send, ArrowLeft, ShieldCheck } from 'lucide-react';
 import {
-  agregarMensaje,
+  agregarMensajeRemoto,
   conversacionActiva,
-  crearConversacion,
+  crearConversacionRemota,
+  detectarNombre,
   diaDe,
   etiquetaDia,
   horaDe,
   leadValido,
   marcarActiva,
-  obtenerConversacion,
+  obtenerConversacionRemota,
   type Conversacion,
 } from '../lib/chat';
 import { desbloquearAudio, sonarEntrada } from '../lib/sonido';
@@ -64,26 +65,39 @@ export default function ChatPrivado() {
 
   // Arranque: toma el lead de la URL, o retoma la conversacion guardada.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const lead = params.get('lead') ?? conversacionActiva();
+    let vivo = true;
 
-    if (!lead || !leadValido(lead)) {
-      setLeadInvalido(true);
-      return;
-    }
+    async function arrancar() {
+      const params = new URLSearchParams(window.location.search);
+      const lead = params.get('lead') ?? conversacionActiva();
 
-    const existente = obtenerConversacion(lead);
-    if (existente) {
-      setConv(existente);
-      convRef.current = existente;
+      if (!lead || !leadValido(lead)) {
+        if (vivo) setLeadInvalido(true);
+        return;
+      }
+
+      // Primero intenta el servidor; si no hay, sigue con el navegador.
+      const existente = await obtenerConversacionRemota(lead);
+      if (!vivo) return;
+
+      if (existente) {
+        setConv(existente);
+        convRef.current = existente;
+        marcarActiva(lead);
+        return;
+      }
+
+      const nueva = await crearConversacionRemota(lead, SALUDO);
+      if (!vivo) return;
+      setConv(nueva);
+      convRef.current = nueva;
       marcarActiva(lead);
-      return;
     }
 
-    const nueva = crearConversacion(lead, SALUDO);
-    setConv(nueva);
-    convRef.current = nueva;
-    marcarActiva(lead);
+    void arrancar();
+    return () => {
+      vivo = false;
+    };
   }, []);
 
   // Los navegadores solo permiten audio tras un gesto del usuario.
@@ -163,14 +177,14 @@ export default function ChatPrivado() {
     const indice = Math.min(puenteRef.current, RESPUESTAS_PUENTE.length - 1);
     puenteRef.current += 1;
 
-    const conRespuesta = agregarMensaje(lead, 'cerebro', RESPUESTAS_PUENTE[indice]);
+    const conRespuesta = await agregarMensajeRemoto(lead, 'cerebro', RESPUESTAS_PUENTE[indice]);
     if (conRespuesta) {
       setConv({ ...conRespuesta });
       sonarEntrada();
     }
   }
 
-  function enviar(e: React.FormEvent) {
+  async function enviar(e: React.FormEvent) {
     e.preventDefault();
     const limpio = texto.trim();
     if (!limpio || !conv) return;
@@ -178,7 +192,12 @@ export default function ChatPrivado() {
     desbloquearAudio();
 
     setTexto('');
-    const actualizada = agregarMensaje(conv.lead, 'cliente', limpio);
+    const lead = conv.lead;
+
+    // Nombre para el panel: solo se calcula si aun dice "Visitante".
+    const sugerido = conv.titulo === 'Visitante' ? detectarNombre(limpio) : null;
+
+    const actualizada = await agregarMensajeRemoto(lead, 'cliente', limpio, sugerido);
     if (actualizada) {
       setConv({ ...actualizada });
       convRef.current = actualizada;
@@ -311,7 +330,7 @@ export default function ChatPrivado() {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                enviar(e);
+                void enviar(e);
               }
             }}
             rows={1}
