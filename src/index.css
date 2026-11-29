@@ -269,10 +269,10 @@
   .chat-fondo {
     background-color: #101020;
     background-image:
-      radial-gradient(ellipse 90% 70% at 10% 0%, rgba(139, 92, 246, 0.42) 0%, transparent 62%),
-      radial-gradient(ellipse 80% 60% at 92% 12%, rgba(6, 182, 212, 0.32) 0%, transparent 62%),
-      radial-gradient(ellipse 85% 70% at 50% 105%, rgba(236, 72, 153, 0.24) 0%, transparent 68%),
-      linear-gradient(180deg, #14142a 0%, #0c0c1a 55%, #10101f 100%);
+      radial-gradient(ellipse 95% 80% at 10% 0%, rgba(139, 92, 246, 0.62) 0%, transparent 62%),
+      radial-gradient(ellipse 85% 65% at 92% 12%, rgba(6, 182, 212, 0.26) 0%, transparent 62%),
+      radial-gradient(ellipse 90% 75% at 50% 105%, rgba(168, 85, 247, 0.40) 0%, transparent 68%),
+      linear-gradient(180deg, #1a1436 0%, #110d26 55%, #150f2b 100%);
     background-attachment: fixed;
   }
 
@@ -288,6 +288,16 @@
     background-size: 44px 44px;
     mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, #000 40%, transparent 100%);
     -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, #000 40%, transparent 100%);
+  }
+
+  /* Entrada de burbujas */
+  @keyframes burbujaEntra {
+    from { opacity: 0; transform: translateY(10px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .burbuja-entra {
+    animation: burbujaEntra 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   /* Burbuja propia: el azul cielo de "Llevamos tu negocio" */

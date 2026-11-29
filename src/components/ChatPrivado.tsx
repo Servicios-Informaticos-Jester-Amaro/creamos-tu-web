@@ -112,8 +112,8 @@ export default function ChatPrivado() {
             <ArrowLeft className="w-5 h-5" />
           </a>
           <div className="flex-1 min-w-0">
-            <p className="text-white font-semibold text-sm truncate">Creamos Tu Web</p>
-            <p className="text-xs text-emerald-400 flex items-center gap-1.5">
+            <p className="text-white font-semibold text-base truncate">Creamos Tu Web</p>
+            <p className="text-sm text-emerald-400 flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               En línea · responde al instante
             </p>
@@ -132,8 +132,8 @@ export default function ChatPrivado() {
               <div
                 className={
                   m.autor === 'cliente'
-                    ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-br-sm px-4 py-2.5 chat-burbuja-propia text-white text-sm leading-relaxed'
-                    : 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-bl-sm px-4 py-2.5 bg-white/5 border border-white/10 text-slate-200 text-sm leading-relaxed'
+                    ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-br-sm px-4 py-3 chat-burbuja-propia burbuja-entra text-white text-[15px] sm:text-base leading-relaxed'
+                    : 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-bl-sm px-4 py-3 bg-white/[0.07] border border-white/10 burbuja-entra text-slate-100 text-[15px] sm:text-base leading-relaxed'
                 }
               >
                 {m.texto}
@@ -176,7 +176,7 @@ export default function ChatPrivado() {
             rows={1}
             maxLength={1500}
             placeholder="Escribe tu mensaje..."
-            className="flex-1 resize-none px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-500 focus:border-neon-violet focus:outline-none focus:ring-1 focus:ring-neon-violet transition text-sm"
+            className="flex-1 resize-none px-4 py-3 rounded-xl bg-white/[0.07] border border-white/10 text-white placeholder-slate-400 focus:border-neon-violet focus:outline-none focus:ring-1 focus:ring-neon-violet transition text-[15px] sm:text-base"
           />
           <button
             type="submit"
