@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Send, ArrowLeft, ShieldCheck } from 'lucide-react';
 import {
   agregarMensaje,
   conversacionActiva,
   crearConversacion,
+  diaDe,
+  etiquetaDia,
+  horaDe,
   leadValido,
   marcarActiva,
   obtenerConversacion,
   type Conversacion,
 } from '../lib/chat';
+import { desbloquearAudio, sonarEntrada } from '../lib/sonido';
 
 const SALUDO =
   'Hola, soy el asistente de Creamos Tu Web. Cuéntame: ¿en qué te puedo ayudar hoy?';
@@ -21,6 +25,14 @@ const RESPUESTAS_PUENTE = [
   'Perfecto. Le paso esto al equipo comercial para que te contacten con una propuesta. ¿Te parece?',
 ];
 
+/**
+ * Tiempo que el cerebro espera antes de contestar, por si la persona
+ * esta escribiendo en trozos. Si llega otro mensaje en ese lapso,
+ * se reinicia el contador y se responde UNA sola vez a todo.
+ * Es el mismo criterio de WhatsApp / Telegram.
+ */
+const ESPERA_AGRUPAR_MS = 2500;
+
 function esperar(ms: number) {
   return new Promise<void>((r) => setTimeout(r, ms));
 }
@@ -30,8 +42,17 @@ export default function ChatPrivado() {
   const [leadInvalido, setLeadInvalido] = useState(false);
   const [texto, setTexto] = useState('');
   const [escribiendo, setEscribiendo] = useState(false);
-  const [puente, setPuente] = useState(0);
   const fondoRef = useRef<HTMLDivElement>(null);
+
+  // Ref para poder cancelar la respuesta en curso si llega otro mensaje.
+  const temporizador = useRef<number | null>(null);
+  const turno = useRef(0);
+  const puenteRef = useRef(0);
+  const convRef = useRef<Conversacion | null>(null);
+
+  useEffect(() => {
+    convRef.current = conv;
+  }, [conv]);
 
   // Arranque: toma el lead de la URL, o retoma la conversacion guardada.
   useEffect(() => {
@@ -46,12 +67,26 @@ export default function ChatPrivado() {
     const existente = obtenerConversacion(lead);
     if (existente) {
       setConv(existente);
+      convRef.current = existente;
       marcarActiva(lead);
       return;
     }
 
-    setConv(crearConversacion(lead, SALUDO));
+    const nueva = crearConversacion(lead, SALUDO);
+    setConv(nueva);
+    convRef.current = nueva;
     marcarActiva(lead);
+  }, []);
+
+  // Los navegadores solo permiten audio tras un gesto del usuario.
+  useEffect(() => {
+    const despertar = () => desbloquearAudio();
+    window.addEventListener('pointerdown', despertar, { once: true });
+    window.addEventListener('keydown', despertar, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', despertar);
+      window.removeEventListener('keydown', despertar);
+    };
   }, []);
 
   // Mantiene la vista abajo cuando entran mensajes.
@@ -62,7 +97,6 @@ export default function ChatPrivado() {
   }, [conv, escribiendo]);
 
   // En movil, cuando el teclado se abre o cierra, la ventana cambia de alto.
-  // Hay que volver a bajar la vista para que el ultimo mensaje no quede tapado.
   useEffect(() => {
     const bajar = () => {
       requestAnimationFrame(() => {
@@ -80,25 +114,92 @@ export default function ChatPrivado() {
     };
   }, []);
 
-  async function enviar(e: React.FormEvent) {
+  // Limpia el temporizador al salir.
+  useEffect(() => {
+    return () => {
+      if (temporizador.current !== null) {
+        window.clearTimeout(temporizador.current);
+      }
+    };
+  }, []);
+
+  /** Arranca (o reinicia) la respuesta del cerebro. */
+  function programarRespuesta() {
+    if (temporizador.current !== null) {
+      window.clearTimeout(temporizador.current);
+    }
+
+    // Cada llamada sube el turno; las respuestas viejas quedan invalidadas.
+    turno.current += 1;
+    const miTurno = turno.current;
+
+    temporizador.current = window.setTimeout(() => {
+      void responder(miTurno);
+    }, ESPERA_AGRUPAR_MS);
+  }
+
+  async function responder(miTurno: number) {
+    if (miTurno !== turno.current) return;
+
+    setEscribiendo(true);
+    await esperar(900 + Math.random() * 800);
+
+    // Si el cliente volvio a escribir mientras pensaba, no contestamos:
+    // su nuevo mensaje ya reprogramo otro turno.
+    if (miTurno !== turno.current) {
+      setEscribiendo(false);
+      return;
+    }
+
+    setEscribiendo(false);
+
+    const lead = convRef.current?.lead;
+    if (!lead) return;
+
+    const indice = Math.min(puenteRef.current, RESPUESTAS_PUENTE.length - 1);
+    puenteRef.current += 1;
+
+    const conRespuesta = agregarMensaje(lead, 'cerebro', RESPUESTAS_PUENTE[indice]);
+    if (conRespuesta) {
+      setConv({ ...conRespuesta });
+      sonarEntrada();
+    }
+  }
+
+  function enviar(e: React.FormEvent) {
     e.preventDefault();
     const limpio = texto.trim();
-    if (!limpio || !conv || escribiendo) return;
+    if (!limpio || !conv) return;
+
+    desbloquearAudio();
 
     setTexto('');
     const actualizada = agregarMensaje(conv.lead, 'cliente', limpio);
-    if (actualizada) setConv({ ...actualizada });
+    if (actualizada) {
+      setConv({ ...actualizada });
+      convRef.current = actualizada;
+    }
 
-    setEscribiendo(true);
-    // Retardo humano del protocolo anti-baneo: 8-22 s bajados a algo usable en web.
-    await esperar(1200 + Math.random() * 900);
-    setEscribiendo(false);
-
-    const respuesta = RESPUESTAS_PUENTE[Math.min(puente, RESPUESTAS_PUENTE.length - 1)];
-    setPuente((n) => n + 1);
-    const conRespuesta = agregarMensaje(conv.lead, 'cerebro', respuesta);
-    if (conRespuesta) setConv({ ...conRespuesta });
+    // Si el cerebro estaba por contestar, este mensaje reinicia la espera.
+    programarRespuesta();
   }
+
+  /** Mensajes agrupados por dia, para pintar el separador "Hoy" / "Ayer". */
+  const bloques = useMemo(() => {
+    if (!conv) return [] as { dia: string; etiqueta: string; mensajes: Conversacion['mensajes'] }[];
+
+    const salida: { dia: string; etiqueta: string; mensajes: Conversacion['mensajes'] }[] = [];
+    for (const m of conv.mensajes) {
+      const dia = diaDe(m.ts);
+      const ultimo = salida[salida.length - 1];
+      if (ultimo && ultimo.dia === dia) {
+        ultimo.mensajes.push(m);
+      } else {
+        salida.push({ dia, etiqueta: etiquetaDia(dia), mensajes: [m] });
+      }
+    }
+    return salida;
+  }, [conv]);
 
   if (leadInvalido) {
     return (
@@ -143,20 +244,37 @@ export default function ChatPrivado() {
 
       <div ref={fondoRef} className="flex-1 overflow-y-auto overscroll-contain">
         <div className="max-w-3xl mx-auto px-4 py-6 space-y-3">
-          {conv?.mensajes.map((m) => (
-            <div
-              key={m.id}
-              className={`flex ${m.autor === 'cliente' ? 'justify-end' : 'justify-start'}`}
-            >
-              <div
-                className={
-                  m.autor === 'cliente'
-                    ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-br-sm px-4 py-3 chat-burbuja-propia burbuja-entra text-white text-[15px] sm:text-base leading-relaxed'
-                    : 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-bl-sm px-4 py-3 bg-white/[0.07] border border-white/10 burbuja-entra text-slate-100 text-[15px] sm:text-base leading-relaxed'
-                }
-              >
-                {m.texto}
+          {bloques.map((bloque) => (
+            <div key={bloque.dia} className="space-y-3">
+              <div className="flex justify-center pt-1 pb-1">
+                <span className="px-3 py-1 rounded-full bg-white/[0.07] border border-white/10 text-[11px] font-medium text-slate-300">
+                  {bloque.etiqueta}
+                </span>
               </div>
+
+              {bloque.mensajes.map((m) => (
+                <div
+                  key={m.id}
+                  className={`flex ${m.autor === 'cliente' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={
+                      m.autor === 'cliente'
+                        ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-br-sm px-4 pt-3 pb-2 chat-burbuja-propia burbuja-entra text-white text-[15px] sm:text-base leading-relaxed'
+                        : 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-bl-sm px-4 pt-3 pb-2 bg-white/[0.07] border border-white/10 burbuja-entra text-slate-100 text-[15px] sm:text-base leading-relaxed'
+                    }
+                  >
+                    <p className="whitespace-pre-wrap break-words">{m.texto}</p>
+                    <p
+                      className={`mt-1 text-right text-[10px] leading-none ${
+                        m.autor === 'cliente' ? 'text-white/70' : 'text-slate-500'
+                      }`}
+                    >
+                      {horaDe(m.ts)}
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
           ))}
 
@@ -189,7 +307,7 @@ export default function ChatPrivado() {
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                void enviar(e);
+                enviar(e);
               }
             }}
             rows={1}

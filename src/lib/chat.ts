@@ -164,3 +164,35 @@ function capitalizar(s: string): string {
     .map((p) => (p ? p[0].toUpperCase() + p.slice(1) : p))
     .join(' ');
 }
+
+/** Devuelve la clave de dia en hora de Venezuela (para separar "Hoy" / "Ayer"). */
+export function diaDe(ts: number): string {
+  const d = new Date(ts);
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Caracas',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+  return partes;
+}
+
+/** Hora corta HH:MM en hora de Venezuela. */
+export function horaDe(ts: number): string {
+  return new Intl.DateTimeFormat('es-VE', {
+    timeZone: 'America/Caracas',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(ts));
+}
+
+/** Etiqueta del separador: "Hoy", "Ayer" o la fecha larga. */
+export function etiquetaDia(clave: string): string {
+  const hoy = diaDe(Date.now());
+  const ayer = diaDe(Date.now() - 86400000);
+  if (clave === hoy) return 'Hoy';
+  if (clave === ayer) return 'Ayer';
+  const [a, m, d] = clave.split('-');
+  return `${d}/${m}/${a}`;
+}
