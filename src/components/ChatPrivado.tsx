@@ -18,7 +18,7 @@ import { desbloquearAudio, sonarEntrada } from '../lib/sonido';
 const SALUDO =
   'Hola, soy el asistente de Creamos Tu Web. Cuéntame: ¿en qué te puedo ayudar hoy?';
 
-/** Preguntas de respaldo mientras el cerebro del VPS 2 no está conectado (paso 3). */
+/** Preguntas de respaldo SOLO si el cerebro no contesta dentro del tope. */
 const RESPUESTAS_PUENTE = [
   'Entiendo. ¿Hace cuánto te pasa eso?',
   'Gracias por contarme. ¿Qué has intentado hasta ahora para resolverlo?',
@@ -27,10 +27,24 @@ const RESPUESTAS_PUENTE = [
 ];
 
 /**
- * Tiempo que el cerebro espera antes de contestar, por si la persona
- * esta escribiendo en trozos. Si llega otro mensaje en ese lapso,
- * se reinicia el contador y se responde UNA sola vez a todo.
- * Es el mismo criterio de WhatsApp / Telegram.
+ * Cada cuánto se mira la base buscando la respuesta del cerebro.
+ * El cerebro tarda lo suyo en pensar; 3 s es imperceptible para el cliente
+ * y no castiga la base.
+ */
+const SONDEAR_MS = 3000;
+
+/**
+ * Tope de espera. Si el cerebro no contesta en este lapso, entra la respuesta
+ * de relleno: el cliente nunca se queda mirando una burbuja vacia.
+ * Hoy el cerebro esta dormido (falta encender DeepSeek), asi que el relleno
+ * es lo que se vera hasta el paso 3-C.
+ */
+const ESPERA_MAXIMA_MS = 60000;
+
+/**
+ * Tiempo que quedan los puntitos "escribiendo" en pantalla.
+ * Es largo a proposito: da tiempo a que el cliente escriba otra cosa
+ * y, si lo hace, la respuesta se cancela antes de salir.
  */
 const ESPERA_AGRUPAR_MS = 7000;
 
@@ -56,6 +70,7 @@ export default function ChatPrivado() {
   // Ref para poder cancelar la respuesta en curso si llega otro mensaje.
   const temporizador = useRef<number | null>(null);
   const turno = useRef(0);
+  const vistos = useRef<Set<string>>(new Set());
   const puenteRef = useRef(0);
   const convRef = useRef<Conversacion | null>(null);
 
@@ -66,6 +81,11 @@ export default function ChatPrivado() {
   // Arranque: toma el lead de la URL, o retoma la conversacion guardada.
   useEffect(() => {
     let vivo = true;
+
+    /** Anota lo que ya esta en pantalla: solo se avisa de lo que llegue despues. */
+    function marcarVistos(conv: Conversacion) {
+      for (const m of conv.mensajes) vistos.current.add(m.id);
+    }
 
     async function arrancar() {
       const params = new URLSearchParams(window.location.search);
@@ -81,6 +101,7 @@ export default function ChatPrivado() {
       if (!vivo) return;
 
       if (existente) {
+        marcarVistos(existente);
         setConv(existente);
         convRef.current = existente;
         marcarActiva(lead);
@@ -89,6 +110,7 @@ export default function ChatPrivado() {
 
       const nueva = await crearConversacionRemota(lead, SALUDO);
       if (!vivo) return;
+      marcarVistos(nueva);
       setConv(nueva);
       convRef.current = nueva;
       marcarActiva(lead);
@@ -160,26 +182,71 @@ export default function ChatPrivado() {
     }, ESPERA_AGRUPAR_MS);
   }
 
+  /**
+   * Espera la respuesta REAL del cerebro.
+   *
+   * No inventa nada: mira la base cada SONDEAR_MS hasta que aparece un
+   * mensaje 'cerebro' que aun no estaba en pantalla. Los puntitos se pintan
+   * mientras el cerebro piensa, no un rato fijo.
+   */
   async function responder(miTurno: number) {
-    if (miTurno !== turno.current) return;
-
-    setEscribiendo(true);
-    await esperar(PUNTITOS_MIN_MS + Math.random() * PUNTITOS_VAR_MS);
-    setEscribiendo(false);
-
-    // Si el cliente volvio a escribir mientras pensaba, no contestamos:
-    // su nuevo mensaje ya reprogramo otro turno.
     if (miTurno !== turno.current) return;
 
     const lead = convRef.current?.lead;
     if (!lead) return;
 
+    setEscribiendo(true);
+    const arranque = Date.now();
+    // Minimo de puntitos: que no aparezca y desaparezca en el mismo parpadeo.
+    const minimo = PUNTITOS_MIN_MS + Math.random() * PUNTITOS_VAR_MS;
+
+    try {
+      while (miTurno === turno.current) {
+        const ahora = await obtenerConversacionRemota(lead);
+        if (miTurno !== turno.current) return;
+        if (!ahora) break;
+
+        // Cualquier mensaje del cerebro que no hubiera visto antes es la respuesta.
+        const nuevo = ahora.mensajes.find(
+          (m) => m.autor === 'cerebro' && !vistos.current.has(m.id),
+        );
+
+        if (nuevo) {
+          const falta = minimo - (Date.now() - arranque);
+          if (falta > 0) await esperar(falta);
+          if (miTurno !== turno.current) return;
+
+          for (const m of ahora.mensajes) vistos.current.add(m.id);
+          setEscribiendo(false);
+          setConv({ ...ahora });
+          convRef.current = ahora;
+          sonarEntrada();
+          return;
+        }
+
+        if (Date.now() - arranque > ESPERA_MAXIMA_MS) break;
+        await esperar(SONDEAR_MS);
+      }
+    } finally {
+      // Solo apaga los puntitos si este turno sigue siendo el vigente.
+      if (miTurno === turno.current) setEscribiendo(false);
+    }
+
+    if (miTurno !== turno.current) return;
+
+    // Sin respuesta del cerebro dentro del tope: red de seguridad.
+    // El mensaje del cliente sigue 'pendiente' y el cerebro lo contestara
+    // cuando este arriba; el relleno solo evita dejar la pantalla muda.
+    console.warn('[chat] el cerebro no respondio en', ESPERA_MAXIMA_MS, 'ms');
+
     const indice = Math.min(puenteRef.current, RESPUESTAS_PUENTE.length - 1);
     puenteRef.current += 1;
 
-    const conRespuesta = await agregarMensajeRemoto(lead, 'cerebro', RESPUESTAS_PUENTE[indice]);
-    if (conRespuesta) {
-      setConv({ ...conRespuesta });
+    const conRelleno = await agregarMensajeRemoto(lead, 'cerebro', RESPUESTAS_PUENTE[indice]);
+    if (conRelleno) {
+      for (const m of conRelleno.mensajes) vistos.current.add(m.id);
+      setConv({ ...conRelleno });
+      convRef.current = conRelleno;
       sonarEntrada();
     }
   }
