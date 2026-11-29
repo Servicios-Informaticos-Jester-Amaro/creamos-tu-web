@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import LandingPage from './components/LandingPage';
 import FormularioDiagnostico from './components/FormularioDiagnostico';
+import ChatPrivado from './components/ChatPrivado';
 
 function App() {
   // Enrutado mínimo: Vercel reescribe /diagnostico a index.html
@@ -15,6 +16,10 @@ function App() {
 
   if (ruta.replace(/\/$/, '') === '/diagnostico') {
     return <FormularioDiagnostico />;
+  }
+
+  if (ruta.replace(/\/$/, '') === '/chat') {
+    return <ChatPrivado />;
   }
 
   return <LandingPage />;

@@ -30,6 +30,10 @@
     {
       "source": "/diagnostico",
       "destination": "/index.html"
+    },
+    {
+      "source": "/chat",
+      "destination": "/index.html"
     }
   ]
 }
