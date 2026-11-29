@@ -264,3 +264,19 @@
 }
 
 @media (min-width: 1024px) { .solo-movil { display: none; } }
+
+  /* === Chat privado: fondo mas calido, estilo landing === */
+  .chat-fondo {
+    background-color: #0a0a12;
+    background-image:
+      radial-gradient(ellipse 80% 60% at 15% 0%, rgba(139, 92, 246, 0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 70% 50% at 90% 15%, rgba(6, 182, 212, 0.14) 0%, transparent 60%),
+      radial-gradient(ellipse 70% 60% at 50% 100%, rgba(236, 72, 153, 0.10) 0%, transparent 65%);
+    background-attachment: fixed;
+  }
+
+  /* Burbuja propia: el azul cielo de "Llevamos tu negocio" */
+  .chat-burbuja-propia {
+    background: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%);
+    box-shadow: 0 2px 16px rgba(6, 182, 212, 0.25);
+  }

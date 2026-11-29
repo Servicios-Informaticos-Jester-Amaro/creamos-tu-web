@@ -83,7 +83,7 @@ export default function ChatPrivado() {
 
   if (leadInvalido) {
     return (
-      <div className="min-h-screen bg-dark-900 flex items-center justify-center px-6">
+      <div className="min-h-screen chat-fondo flex items-center justify-center px-6">
         <div className="glass-card rounded-2xl p-8 max-w-md text-center">
           <h1 className="text-xl font-semibold text-white mb-3">Este enlace no es válido</h1>
           <p className="text-slate-400 text-sm mb-6">
@@ -101,8 +101,8 @@ export default function ChatPrivado() {
   }
 
   return (
-    <div className="min-h-screen bg-dark-900 flex flex-col">
-      <header className="sticky top-0 z-10 border-b border-white/10 bg-dark-900/90 backdrop-blur">
+    <div className="min-h-screen chat-fondo flex flex-col">
+      <header className="sticky top-0 z-10 border-b border-white/10 bg-dark-800/80 backdrop-blur">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
           <a
             href="/"
@@ -132,7 +132,7 @@ export default function ChatPrivado() {
               <div
                 className={
                   m.autor === 'cliente'
-                    ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-br-sm px-4 py-2.5 bg-neon-violet text-white text-sm leading-relaxed'
+                    ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-br-sm px-4 py-2.5 chat-burbuja-propia text-white text-sm leading-relaxed'
                     : 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-bl-sm px-4 py-2.5 bg-white/5 border border-white/10 text-slate-200 text-sm leading-relaxed'
                 }
               >
@@ -157,7 +157,7 @@ export default function ChatPrivado() {
 
       <form
         onSubmit={enviar}
-        className="sticky bottom-0 border-t border-white/10 bg-dark-900/95 backdrop-blur"
+        className="sticky bottom-0 border-t border-white/10 bg-dark-800/90 backdrop-blur"
       >
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-end gap-2">
           <label htmlFor="mensaje" className="sr-only">
