@@ -97,6 +97,6 @@ export function mensajeDeError(motivo: string): string {
     case 'validacion':
       return 'Revisa los datos: el teléfono debe tener al menos 6 dígitos.';
     default:
-      return 'No pudimos enviar tu mensaje. Escríbenos por WhatsApp mientras lo resolvemos.';
+      return 'No pudimos enviar tu diagnóstico. Inténtalo otra vez en un momento.';
   }
 }

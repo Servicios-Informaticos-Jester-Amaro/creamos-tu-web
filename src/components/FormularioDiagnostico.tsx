@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, AlertCircle, ShieldCheck, Clock } from 'lucide-react';
 import { enviarFormulario, telefonoValido, mensajeDeError } from '../lib/formulario';
+import { guardarDiagnostico } from '../lib/diagnostico';
 
 const PREGUNTAS = [
   {
@@ -31,13 +32,6 @@ const INVERSIONES = [
   'Todavía no lo sé',
 ];
 
-const HORARIOS = [
-  'Mañana (8:00 - 12:00)',
-  'Tarde (12:00 - 18:00)',
-  'Noche (18:00 - 21:00)',
-  'Cualquier horario',
-];
-
 export default function FormularioDiagnostico() {
   const [leadId, setLeadId] = useState('');
   const [nombre, setNombre] = useState('');
@@ -48,7 +42,6 @@ export default function FormularioDiagnostico() {
     impacto: '',
   });
   const [inversion, setInversion] = useState('');
-  const [horario, setHorario] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [loading, setLoading] = useState(false);
   const [enviado, setEnviado] = useState(false);
@@ -58,6 +51,9 @@ export default function FormularioDiagnostico() {
     const params = new URLSearchParams(window.location.search);
     setLeadId(params.get('lead') || '');
   }, []);
+
+  // Si llegó desde el chat con su lead_id, al terminar lo devolvemos al hilo.
+  const enChat = Boolean(leadId);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,6 +73,19 @@ export default function FormularioDiagnostico() {
     }
 
     setLoading(true);
+
+    // El diagnóstico se guarda en la hoja (lo que ya funcionaba) y en la base
+    // del chat, para que el Recepcionista lo pueda leer sin salir del hilo.
+    const datos = {
+      nombre: nombre.trim(),
+      telefono: telefono.trim(),
+      dolor: respuestas.dolor.trim(),
+      intentos: respuestas.intentos.trim(),
+      impacto: respuestas.impacto.trim(),
+      inversion,
+    };
+    if (leadId) void guardarDiagnostico(leadId, datos);
+
     const resultado = await enviarFormulario({
       tipo: 'diagnostico',
       lead_id: leadId || '(sin lead_id)',
@@ -86,7 +95,6 @@ export default function FormularioDiagnostico() {
       intentos: respuestas.intentos,
       impacto: respuestas.impacto,
       inversion,
-      horario,
       website: honeypot,
     });
     setLoading(false);
@@ -110,15 +118,26 @@ export default function FormularioDiagnostico() {
             ¡Diagnóstico recibido!
           </h1>
           <p className="text-slate-400 mb-6">
-            Gracias, {nombre}. Ya lo revisamos. Te escribimos por WhatsApp en menos de 24 horas
-            con una propuesta concreta para tu caso.
+            Gracias, {nombre}. {enChat
+              ? 'Ya quedó guardado. Vuelve al chat: el equipo te sigue atendiendo ahí mismo.'
+              : 'Ya lo recibimos. El equipo te contacta con una propuesta concreta para tu caso.'}
           </p>
           <div className="glass-card rounded-xl p-4 text-left">
             <p className="text-sm text-slate-400">
-              <strong className="text-white">Mientras tanto:</strong> guardá nuestro número en tu
-              teléfono para reconocernos cuando te escribamos.
+              {enChat
+                ? <>Ya te sigue atendiendo quien te estaba escribiendo — no tienes que repetir nada.</>
+                : <>Sigue en la conversación que abriste: todo queda en el mismo lugar.</>}
             </p>
           </div>
+          {enChat && (
+            <a
+              href={`/chat?lead=${encodeURIComponent(leadId)}`}
+              className="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-lg bg-gradient-to-r from-neon-violet to-neon-cyan text-white font-semibold"
+            >
+              Volver al chat
+              <ArrowRight className="w-5 h-5" />
+            </a>
+          )}
         </div>
       </main>
     );
@@ -228,24 +247,6 @@ export default function FormularioDiagnostico() {
             >
               <option value="" className="bg-dark-800">Elige una opción</option>
               {INVERSIONES.map((op) => (
-                <option key={op} value={op} className="bg-dark-800">{op}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="horario" className="block text-sm font-medium text-slate-300 mb-1">
-              <span className="text-cyan-400 font-bold mr-2">5.</span>
-              ¿Cuándo prefieres que te contactemos?
-            </label>
-            <select
-              id="horario"
-              value={horario}
-              onChange={(e) => setHorario(e.target.value)}
-              className="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-white focus:border-neon-violet focus:outline-none focus:ring-1 focus:ring-neon-violet transition"
-            >
-              <option value="" className="bg-dark-800">Elige una opción</option>
-              {HORARIOS.map((op) => (
                 <option key={op} value={op} className="bg-dark-800">{op}</option>
               ))}
             </select>
