@@ -4,7 +4,7 @@
 > Si hay conflicto entre este archivo y la memoria de un día concreto, gana el más reciente
 > y se corrige este.
 >
-> Última actualización: **2026-11-29 09:00 UTC** · Sesión cerrada con el PASO 2 terminado.
+> Última actualización: **2026-11-29 17:00 UTC** · PASO 3 (A) y (B) terminados. Falta (C).
 
 ---
 
@@ -95,15 +95,50 @@ RECORDATORIO         automation dia 19 de cada mes, 13:00 Caracas (revisar saldo
 
 ---
 
-## 4. DÓNDE ESTAMOS (2026-11-29, 09:00 UTC)
+## 4. DÓNDE ESTAMOS (2026-11-29, 17:00 UTC)
 
 ```
 PASO 1  Página /chat en producción                          ✅ HECHO
 PASO 2  Guardar los mensajes en el servidor                 ✅ HECHO HOY
-PASO 3  Conectar el cerebro real                            ⬜ SIGUIENTE
+PASO 3  Conectar el cerebro real                            🟡 2 de 3 partes
+          (A) cola en Supabase                              ✅
+          (B) el chat espera la respuesta real del cerebro  ✅ HECHO HOY
+          (C) el buceo en el VPS 2 que conteste             ⬜ SIGUIENTE
 PASO 4  Panel tipo WhatsApp Web con contraseña              ⬜
 PASO 5  Probar con 2 clientes simultáneos                   ⬜
 ```
+
+### PASO 3 (A) y (B) · qué se hizo y cómo se probó
+```
+(A) cola       columna estado (pendiente/procesando/listo) + índice + vista
+               cola_pendiente con security_invoker=true. Probada en un Postgres 16
+               desechable, la migración completa desde cero.
+
+(B) chat       src/components/ChatPrivado.tsx → responder()
+               Antes: 7 s fijos y escribía RESPUESTAS_PUENTE[índice] (4 frases).
+               Ahora: mira la base cada 3 s (SONDEAR_MS) y pinta la burbuja en
+               cuanto aparece un mensaje 'cerebro' que no estaba en pantalla.
+               Los puntitos duran lo que tarda el cerebro (mínimo 3.5 s).
+               Tope 60 s (ESPERA_MAXIMA_MS): si no llega, entra el relleno como
+               RED DE SEGURIDAD y el mensaje del cliente sigue 'pendiente' para
+               que el buceo lo retome. Ya no es el primer recurso.
+
+Prueba real  supabase/prueba-paso3b.sh contra el Supabase de verdad, con la
+             llave pública del navegador:
+               crear conversación        201
+               cliente escribe           quedó 'pendiente'
+               cola_pendiente            devolvió el mensaje
+               cerebro escribe (desde fuera del navegador)
+               buceo marca listo         204
+               leer hilo                 las 2 burbujas en orden
+             typecheck ✅  lint ✅  build ✅ (dist/assets/index-B1n92xdP.js)
+             commit b87bda0
+```
+
+**Lo que falta para que sea real de punta a punta:** la parte (C), el buceo en el
+VPS 2. Mientras Hermes siga con el modelo vacío, el chat esperará 60 s y usará el
+relleno. Los mensajes del cliente quedan 'pendiente' en la base y los contestará
+el cerebro cuando esté encendido.
 
 ### PASO 2 · qué se hizo exactamente y cómo se probó
 ```
