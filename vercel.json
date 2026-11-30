@@ -34,6 +34,10 @@
     {
       "source": "/chat",
       "destination": "/index.html"
+    },
+    {
+      "source": "/panel",
+      "destination": "/index.html"
     }
   ]
 }
