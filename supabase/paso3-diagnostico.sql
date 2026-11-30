@@ -59,10 +59,12 @@ create or replace view public.cola_pendiente as
          d.intentos,
          d.impacto,
          d.inversion
-  from mensajes m
-  join conversaciones c using (lead_id)
-  left join diagnosticos d using (lead_id)
+  from public.mensajes m
+  join public.conversaciones c on c.lead_id = m.lead_id
+  left join public.diagnosticos d on d.lead_id = m.lead_id
   where m.estado = 'pendiente'
-  order by m.creada;
+  order by m.creada asc;
+
+grant select on public.cola_pendiente to anon, authenticated;
 
 alter view public.cola_pendiente set (security_invoker = true);
