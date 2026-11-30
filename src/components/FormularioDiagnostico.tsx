@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, AlertCircle, ShieldCheck, Clock } from 'lucide-react';
 import { enviarFormulario, telefonoValido, mensajeDeError } from '../lib/formulario';
 import { guardarDiagnostico } from '../lib/diagnostico';
+import { leadValido } from '../lib/chat';
 
 const PREGUNTAS = [
   {
@@ -49,11 +50,15 @@ export default function FormularioDiagnostico() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setLeadId(params.get('lead') || '');
+    const deUrl = (params.get('lead') || '').trim();
+    setLeadId(leadValido(deUrl) ? deUrl : '');
   }, []);
 
-  // Si llegó desde el chat con su lead_id, al terminar lo devolvemos al hilo.
-  const enChat = Boolean(leadId);
+  // Solo se vuelve al chat si el lead_id es uno real (mismo formato que usa el
+  // Recepcionista): L-AAAAMMDD-HHMM-XXXX. Si no, un enlace roto llevaría al
+  // cliente a una pantalla de "enlace no válido" justo después de haberse
+  // molestado en llenar el formulario.
+  const enChat = leadValido(leadId);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,18 +131,16 @@ export default function FormularioDiagnostico() {
             <p className="text-sm text-slate-400">
               {enChat
                 ? <>Ya te sigue atendiendo quien te estaba escribiendo — no tienes que repetir nada.</>
-                : <>Sigue en la conversación que abriste: todo queda en el mismo lugar.</>}
+                : <>Guardamos tu diagnóstico. Si quieres, abre el chat y seguimos por ahí.</>}
             </p>
           </div>
-          {enChat && (
-            <a
-              href={`/chat?lead=${encodeURIComponent(leadId)}`}
-              className="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-lg bg-gradient-to-r from-neon-violet to-neon-cyan text-white font-semibold"
-            >
-              Volver al chat
-              <ArrowRight className="w-5 h-5" />
-            </a>
-          )}
+          <a
+            href={enChat ? `/chat?lead=${encodeURIComponent(leadId)}` : '/chat'}
+            className="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-lg bg-gradient-to-r from-neon-violet to-neon-cyan text-white font-semibold"
+          >
+            {enChat ? 'Volver al chat' : 'Abrir el chat'}
+            <ArrowRight className="w-5 h-5" />
+          </a>
         </div>
       </main>
     );
