@@ -4,6 +4,12 @@
 # La llave se lee de .env.example / prueba-paso3b.sh para no repetirla a mano.
 set -u
 
+# Modo solo lectura por defecto: NO escribe nada salvo que se pida con --escribir.
+MODO="${1:---leer}"
+ESCRIBIR=0
+[ "$MODO" = "--escribir" ] && ESCRIBIR=1
+LEAD="${2:-L-20261130-DIAGT}"
+
 DIR="$(cd "$(dirname "$0")" && pwd)"
 U="${VITE_SUPABASE_URL:-https://fuvjteqizzgozwogfybp.supabase.co}"
 K="$(grep -ho 'sb_publishable_[A-Za-z0-9_]*' "$DIR"/paso3-cola.sh "$DIR"/prueba-paso3b.sh 2>/dev/null | head -1)"
@@ -15,7 +21,6 @@ fi
 
 H1=(-H "apikey: $K")
 H2=(-H "Authorization: Bearer $K")
-LEAD="${1:-L-20261130-DIAGT}"
 
 echo "=== 0. tablas ==="
 for t in conversaciones mensajes diagnosticos; do
@@ -27,6 +32,13 @@ echo
 echo "=== 1. cola ANTES ==="
 curl -s "$U/rest/v1/cola_pendiente?select=mensaje_id,lead_id,tiene_diagnostico&limit=3" "${H1[@]}" "${H2[@]}"
 echo
+
+if [ "$ESCRIBIR" = "0" ]; then
+  echo
+  echo "=== modo LECTURA: no se escribe nada ==="
+  echo "para escribir de prueba: $0 --escribir"
+  exit 0
+fi
 
 echo
 echo "=== 2. el formulario escribe el diagnostico (upsert por lead_id) ==="
