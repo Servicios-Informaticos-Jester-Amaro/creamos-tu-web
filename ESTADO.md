@@ -195,7 +195,8 @@ vendedor          -> deepseek-flash    texto
 jefe-operaciones  -> deepseek-flash    texto
 contador          -> deepseek-flash    texto
 publicista        -> deepseek-flash    texto
-verificador       -> deepseek-flash    texto+imagen   <-- ÚNICO con visión
+verificador       -> openrouter/openai/gpt-5.1-codex-mini   texto+imagen   <-- ÚNICO con visión
+                      (cambiado 2026-12-04 tras comparativa real; requiere saldo en OpenRouter)
 abogado           -> deepseek-v4-pro   texto
 programador       -> deepseek-v4-pro   texto
 rescatista        -> deepseek-v4-pro   texto
@@ -211,6 +212,42 @@ Hechos comprobados (2026-12-03):
   · deepseek-v4-pro NO ve imágenes ("no puedo ver la imagen").
   · deepseek-chat NO ve imágenes.
   · deepseek-chat, deepseek-flash y deepseek-v4-pro responden OK a chat.
+
+### Comparativa real de modelos (2026-12-04) — resultados medidos
+
+```
+PRUEBA 1 VISION (captura real de /panel 1280x720)
+  deepseek-flash        OK  Panel/CLAVE/Entrar    2,6 s   $0,0004
+  gpt-5.1-codex-mini    OK  Panel/CLAVE/Entrar   10,2 s   $0,0006
+  gpt-4.1-mini          OK  Panel/CLAVE/Entrar    9,1 s   $0,0007
+  deepseek-v4-pro       NO  no puede ver
+  gpt-5.1               NO  HTTP 402 sin saldo en OpenRouter
+
+PRUEBA 2 AUDITORIA DE CODIGO (chat.ts con bug sembrado: i <= length)
+  deepseek-flash        OK  linea 24, explica TypeError    4,0 s   $0,0003
+  gpt-5.1-codex-mini    OK  linea 28, explica TypeError   13,7 s   $0,0020
+  deepseek-v4-pro       medio: lo huele pero gasta 1500 tokens razonando y NO cierra
+
+PRUEBA 3 HILO LARGO (8 mensajes, recuperar 3 datos)
+  gpt-5.1-codex-mini    OK  San Carlos / 4 secciones / 50% al firmar   $0,00015
+```
+
+Decision: Verificador -> `gpt-5.1-codex-mini`. Programador sigue en `deepseek-v4-pro`
+(ahi razonar largo es bueno, no malo) y no necesita imagenes.
+
+Saldo OpenRouter al 2026-12-04: usage total $0,1836, **sin saldo disponible** -> hay que recargar.
+Ojo: OpenAI directo esta bloqueado por pais desde Venezuela; OpenRouter es la via que funciona.
+
+### Pago: OpenRouter vs OpenAI directo (Venezuela) — 2026-12-04
+
+- **OpenAI directo: descartado.** Bloquea por país desde Venezuela (tanto la web como la API).
+  Ni siquiera se puede crear cuenta/facturar sin VPN y una tarjeta extranjera.
+- **OpenRouter: la vía que funciona.** Acepta tarjetas internacionales y cripto, no bloquea por IP
+  de Venezuela, y además da un solo punto para cambiar de modelo sin reconfigurar nada.
+- **Coste del peaje:** OpenRouter cobra ~5% al recargar (mínimo $0,80 en algunas vías). Sobre $5
+  son ~$0,25 → se reciben ~$4,75 de saldo. Aceptable frente a no poder pagar nada.
+- **Alternativa sin peaje:** créditos de OpenAI comprados por terceros — más caro y con riesgo de
+  cuenta bloqueada. **No recomendado.**
 
 Laboratorio de visión (NO productivo): Colab T4 + Ollama qwen2.5vl:7b (16k ctx) por
 túnel Cloudflare. Solo para probar prompts de visión sin gastar. Nunca donde un
