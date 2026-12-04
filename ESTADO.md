@@ -183,6 +183,45 @@ sincronizar al VPS 2.
 
 ---
 
+## 6bis. REPARTO DE MODELOS POR CEREBRO (decisión 2026-12-04)
+
+```
+Se aplica en el VPS 2, cuando los cerebros estén colocados allí.
+Probado con peticiones reales el 2026-12-03 — NO es de oído.
+
+director          -> deepseek-flash    texto
+recepcionista     -> deepseek-flash    texto
+vendedor          -> deepseek-flash    texto
+jefe-operaciones  -> deepseek-flash    texto
+contador          -> deepseek-flash    texto
+publicista        -> deepseek-flash    texto
+verificador       -> deepseek-flash    texto+imagen   <-- ÚNICO con visión
+abogado           -> deepseek-v4-pro   texto
+programador       -> deepseek-v4-pro   texto
+rescatista        -> deepseek-v4-pro   texto
+```
+
+Regla: `flash` en lo que corre mucho; `v4-pro` en lo que un error cuesta caro.
+El ahorro real viene de NO pagar `v4-pro` en el cerebro que corre 50 veces al día,
+más el caché de contexto (caché lectura $0.006/M = 1/50 del precio).
+
+Hechos comprobados (2026-12-03):
+  · deepseek-flash SÍ ve imágenes. Leyó una captura real de /panel (1280x720):
+    "Panel / campo CLAVE / botón Entrar" en 2,6 s, 865 tokens, ~$0.0004.
+  · deepseek-v4-pro NO ve imágenes ("no puedo ver la imagen").
+  · deepseek-chat NO ve imágenes.
+  · deepseek-chat, deepseek-flash y deepseek-v4-pro responden OK a chat.
+
+Laboratorio de visión (NO productivo): Colab T4 + Ollama qwen2.5vl:7b (16k ctx) por
+túnel Cloudflare. Solo para probar prompts de visión sin gastar. Nunca donde un
+cliente espera: la sesión muere a las 12 h y la URL cambia en cada reinicio.
+Archivo de preparación en VPS 1: /root/.openclaw/workspace/tunel_url.txt (permisos 600, vacío).
+
+El reparto está escrito en la cabecera de cada archivo de cerebro
+(`Negocio/biblioteca/cerebros/*.md`) y resumido en `00-INDICE.md`.
+
+---
+
 ## 6. LO QUE FALTA FUERA DEL CHAT (no olvidar)
 
 ```
