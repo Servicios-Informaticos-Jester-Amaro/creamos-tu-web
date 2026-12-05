@@ -1,9 +1,13 @@
 /**
- * Panel del CEO — lista de hilos a la izquierda, conversación a la derecha.
+ * Panel del CEO — barra de iconos a la izquierda, chat al lado y ficha del
+ * cliente superpuesta encima del chat con flecha de regreso.
  *
- * Espejo del chat del cliente, pero de solo lectura: el CEO MIRA.
- * Quien contesta es el cerebro. Si el Jefe quiere escribir, va por Telegram
- * al cerebro, no por aquí (el panel no habla en nombre del negocio).
+ * Espejo del chat del cliente, de solo lectura: el CEO MIRA. Quien responde
+ * es el cerebro. La ficha se abre encima (no cambia de pantalla) para poder
+ * volver al chat con "← Atrás" sin perder nada.
+ *
+ * Funciona igual en el teléfono: la barra son 56 px y el chat se queda con
+ * el resto. En pantallas grandes, la lista de hilos acompaña como columna.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,8 +20,8 @@ import {
   MessageSquare,
   RefreshCw,
   Search,
-  Tag,
   User,
+  X,
 } from 'lucide-react';
 import {
   abrirPanel,
@@ -35,6 +39,26 @@ import {
 
 const REFRESCO_MS = 5000;
 
+/* Etiqueta y color de cada estado del hilo. Solo lectura: aquí no se escribe. */
+const ESTADOS: Record<string, { texto: string; clase: string }> = {
+  nueva: { texto: 'Nueva', clase: 'bg-neon-cyan/15 text-neon-cyan border-neon-cyan/30' },
+  contactado: { texto: 'Contactado', clase: 'bg-amber-400/15 text-amber-300 border-amber-400/30' },
+  cotizado: { texto: 'Cotizado', clase: 'bg-neon-violet/15 text-neon-violet border-neon-violet/30' },
+  ganado: { texto: 'Ganado', clase: 'bg-emerald-400/15 text-emerald-300 border-emerald-400/30' },
+  perdido: { texto: 'Perdido', clase: 'bg-slate-500/15 text-slate-400 border-slate-500/30' },
+};
+
+function Etiqueta({ estado }: { estado: string }) {
+  const e = ESTADOS[estado] ?? ESTADOS.nueva;
+  return (
+    <span
+      className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${e.clase}`}
+    >
+      {e.texto}
+    </span>
+  );
+}
+
 export default function Panel() {
   const [token, setToken] = useState<string | null>(null);
   const [clave, setClave] = useState('');
@@ -48,6 +72,7 @@ export default function Panel() {
   const [leadAbierto, setLeadAbierto] = useState<string | null>(null);
   const [mensajes, setMensajes] = useState<MensajePanel[]>([]);
   const [diag, setDiag] = useState<DiagnosticoPanel | null>(null);
+  const [fichaAbierta, setFichaAbierta] = useState(false);
   const [filtro, setFiltro] = useState('');
 
   const finRef = useRef<HTMLDivElement | null>(null);
@@ -65,6 +90,7 @@ export default function Panel() {
     setMensajes([]);
     setLeadAbierto(null);
     setDiag(null);
+    setFichaAbierta(false);
   }, []);
 
   const cargarHilos = useCallback(
@@ -103,6 +129,7 @@ export default function Panel() {
   const abrirHilo = useCallback(
     async (lead: string) => {
       setLeadAbierto(lead);
+      setFichaAbierta(false);
       setMensajes([]);
       setDiag(null);
       if (!token) return;
@@ -159,6 +186,11 @@ export default function Panel() {
     [hilos],
   );
 
+  const hiloActual = useMemo(
+    () => hilos.find((h) => h.lead_id === leadAbierto) ?? null,
+    [hilos, leadAbierto],
+  );
+
   /* ---------------- pantalla de entrada ---------------- */
   if (!token) {
     return (
@@ -166,7 +198,6 @@ export default function Panel() {
         <form
           onSubmit={entrar}
           className="glass-card rounded-2xl p-8 w-full max-w-sm"
-          autoComplete="off"
         >
           <div className="flex items-center gap-3 mb-1">
             <div className="w-10 h-10 rounded-xl bg-neon-violet/20 flex items-center justify-center">
@@ -179,7 +210,7 @@ export default function Panel() {
           </div>
 
           <p className="text-slate-400 text-sm mt-4 mb-5">
-            Solo para el Jefe. Aquí se miran las conversaciones; el cerebro es quien contesta.
+            Escribe la clave para ver las conversaciones del chat.
           </p>
 
           <label className="block text-xs uppercase tracking-wide text-slate-500 mb-2">
@@ -189,9 +220,10 @@ export default function Panel() {
             type="password"
             value={clave}
             onChange={(e) => setClave(e.target.value)}
+            autoFocus
+            autoComplete="current-password"
             className="w-full rounded-lg bg-white/5 border border-white/10 px-4 py-3 text-white placeholder:text-slate-600 focus:outline-none focus:border-neon-violet"
             placeholder="••••••••"
-            autoFocus
           />
 
           {errorLogin && (
@@ -203,10 +235,10 @@ export default function Panel() {
 
           <button
             type="submit"
-            disabled={entrando}
+            disabled={entrando || !clave.trim()}
             className="w-full mt-5 px-5 py-3 rounded-lg bg-gradient-to-r from-neon-violet to-neon-cyan text-white font-semibold disabled:opacity-50"
           >
-            {entrando ? 'Abriendo…' : 'Entrar'}
+            {entrando ? 'Entrando…' : 'Entrar'}
           </button>
 
           <p className="text-slate-600 text-xs mt-5 text-center">
@@ -219,15 +251,15 @@ export default function Panel() {
 
   /* ---------------- panel ---------------- */
   return (
-    <div className="chat-fondo min-h-screen flex flex-col">
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-dark-800/85 backdrop-blur">
-        <div className="px-4 py-3 flex items-center gap-3">
+    <div className="chat-fondo h-screen flex flex-col overflow-hidden">
+      <header className="shrink-0 border-b border-white/10 bg-dark-800/85 backdrop-blur">
+        <div className="px-4 py-2.5 flex items-center gap-3">
           <Eye className="w-5 h-5 text-neon-violet" />
           <div className="flex-1 min-w-0">
             <p className="text-white font-semibold text-sm leading-tight">Panel</p>
-            <p className="text-slate-500 text-xs">
+            <p className="text-slate-500 text-xs truncate">
               {hilos.length} conversaciones
-              {sinLeer > 0 && <span className="text-neon-cyan"> · {sinLeer} con respuesta pendiente</span>}
+              {sinLeer > 0 && <span className="text-neon-cyan"> · {sinLeer} pendiente(s)</span>}
             </p>
           </div>
           <button
@@ -237,22 +269,57 @@ export default function Panel() {
           >
             <RefreshCw className={`w-4 h-4 ${cargandoHilos ? 'animate-spin' : ''}`} />
           </button>
-          <button
-            onClick={() => void salir()}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition"
-            title="Cerrar sesión"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
         </div>
       </header>
 
       <div className="flex-1 flex min-h-0">
-        {/* lista de hilos */}
+        {/* barra delgada de iconos: siempre visible, también en el teléfono */}
+        <nav className="shrink-0 w-14 border-r border-white/10 bg-dark-800/60 flex flex-col items-center py-3 gap-1">
+          <button
+            onClick={() => {
+              setLeadAbierto(null);
+              setFichaAbierta(false);
+            }}
+            className={`w-10 h-10 rounded-xl flex items-center justify-center transition relative ${
+              !leadAbierto
+                ? 'bg-neon-violet/20 text-neon-violet'
+                : 'text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
+            title="Conversaciones"
+          >
+            <MessageSquare className="w-5 h-5" />
+            {sinLeer > 0 && (
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-neon-cyan" />
+            )}
+          </button>
+
+          <button
+            onClick={() => setFichaAbierta((v) => !v)}
+            disabled={!leadAbierto}
+            className={`w-10 h-10 rounded-xl flex items-center justify-center transition ${
+              fichaAbierta
+                ? 'bg-neon-cyan/20 text-neon-cyan'
+                : 'text-slate-400 hover:text-white hover:bg-white/5 disabled:opacity-30 disabled:hover:bg-transparent'
+            }`}
+            title="Ficha del cliente"
+          >
+            <User className="w-5 h-5" />
+          </button>
+
+          <div className="flex-1" />
+
+          <button
+            onClick={() => void salir()}
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 transition"
+            title="Cerrar sesión"
+          >
+            <LogOut className="w-5 h-5" />
+          </button>
+        </nav>
+
+        {/* lista de hilos: encima en el teléfono, como columna en escritorio */}
         <aside
-          className={`w-full md:w-80 md:border-r border-white/10 flex-col ${
-            leadAbierto ? 'hidden md:flex' : 'flex'
-          }`}
+          className={`${leadAbierto ? 'hidden md:flex' : 'flex'} w-full md:w-72 shrink-0 border-r border-white/10 flex-col min-h-0`}
         >
           <div className="p-3 border-b border-white/5">
             <div className="relative">
@@ -260,7 +327,7 @@ export default function Panel() {
               <input
                 value={filtro}
                 onChange={(e) => setFiltro(e.target.value)}
-                placeholder="Buscar por nombre o texto…"
+                placeholder="Buscar…"
                 className="w-full rounded-lg bg-white/5 border border-white/10 pl-9 pr-3 py-2 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-neon-violet/60"
               />
             </div>
@@ -321,10 +388,8 @@ export default function Panel() {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 mt-1.5">
-                    <span className="text-slate-600 text-[10px] font-mono truncate">
-                      {h.lead_id}
-                    </span>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <Etiqueta estado={h.estado} />
                     {h.tiene_diag && (
                       <span className="flex items-center gap-1 text-[10px] text-emerald-400">
                         <FileText className="w-3 h-3" /> diagnóstico
@@ -337,17 +402,13 @@ export default function Panel() {
           </div>
         </aside>
 
-        {/* conversación */}
-        <section
-          className={`flex-1 flex-col min-w-0 ${leadAbierto ? 'flex' : 'hidden md:flex'}`}
-        >
+        {/* chat + ficha superpuesta */}
+        <section className="relative flex-1 flex flex-col min-w-0 min-h-0">
           {!leadAbierto && (
             <div className="flex-1 flex items-center justify-center p-8">
               <div className="text-center">
                 <Eye className="w-10 h-10 text-slate-700 mx-auto mb-4" />
-                <p className="text-slate-500 text-sm">
-                  Elige una conversación para verla.
-                </p>
+                <p className="text-slate-500 text-sm">Elige una conversación para verla.</p>
                 <p className="text-slate-600 text-xs mt-2">
                   Solo lectura. El cerebro es quien responde al cliente.
                 </p>
@@ -357,100 +418,187 @@ export default function Panel() {
 
           {leadAbierto && (
             <>
-              <div className="px-4 py-3 border-b border-white/10 bg-dark-800/60 flex items-center gap-3">
+              <div className="shrink-0 px-4 py-3 border-b border-white/10 bg-dark-800/60 flex items-center gap-2">
                 <button
-                  onClick={() => setLeadAbierto(null)}
+                  onClick={() => {
+                    setLeadAbierto(null);
+                    setFichaAbierta(false);
+                  }}
                   className="md:hidden p-2 -ml-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5"
+                  title="Volver a la lista"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 <div className="flex-1 min-w-0">
                   <p className="text-white font-semibold text-sm truncate">
-                    {hilos.find((h) => h.lead_id === leadAbierto)?.titulo ?? 'Conversación'}
+                    {hiloActual?.titulo ?? 'Conversación'}
                   </p>
                   <p className="text-slate-500 text-[11px] font-mono truncate">{leadAbierto}</p>
                 </div>
+                <Etiqueta estado={hiloActual?.estado ?? 'nueva'} />
+                <button
+                  onClick={() => setFichaAbierta((v) => !v)}
+                  className="p-2 rounded-lg text-slate-400 hover:text-neon-cyan hover:bg-white/5 transition"
+                  title="Ficha del cliente"
+                >
+                  <User className="w-4 h-4" />
+                </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto px-4 py-4 max-w-3xl w-full mx-auto">
-                {mensajes.length === 0 && (
-                  <p className="text-slate-600 text-sm text-center mt-10">Sin mensajes aún.</p>
-                )}
+              <div className="flex-1 overflow-y-auto px-4 py-4 w-full">
+                <div className="max-w-3xl mx-auto">
+                  {mensajes.length === 0 && (
+                    <p className="text-slate-600 text-sm text-center mt-10">
+                      Sin mensajes aún.
+                    </p>
+                  )}
 
-                {mensajes.map((m, i) => {
-                  const anterior = i > 0 ? mensajes[i - 1] : null;
-                  const cambiaDia = !anterior || diaVe(anterior.creada) !== diaVe(m.creada);
-                  const esCliente = m.autor === 'cliente';
-                  return (
-                    <div key={m.id}>
-                      {cambiaDia && (
-                        <div className="flex justify-center my-4">
-                          <span className="text-[11px] text-slate-500 bg-white/5 px-3 py-1 rounded-full">
-                            {diaVe(m.creada)}
-                          </span>
-                        </div>
-                      )}
-                      <div className={`flex mb-2 ${esCliente ? 'justify-end' : 'justify-start'}`}>
-                        <div
-                          className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${
-                            esCliente
-                              ? 'bg-neon-violet text-white rounded-br-md'
-                              : 'bg-white/10 text-slate-100 rounded-bl-md'
-                          }`}
-                        >
-                          {!esCliente && (
-                            <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-neon-cyan mb-1">
-                              <User className="w-3 h-3" /> Cerebro
-                            </p>
-                          )}
-                          <p className="text-sm whitespace-pre-wrap break-words">{m.texto}</p>
-                          <p
-                            className={`text-[10px] mt-1 ${
-                              esCliente ? 'text-white/60' : 'text-slate-500'
-                            } text-right`}
+                  {mensajes.map((m, i) => {
+                    const anterior = i > 0 ? mensajes[i - 1] : null;
+                    const cambiaDia = !anterior || diaVe(anterior.creada) !== diaVe(m.creada);
+                    const esCliente = m.autor === 'cliente';
+                    return (
+                      <div key={m.id}>
+                        {cambiaDia && (
+                          <div className="flex justify-center my-4">
+                            <span className="text-[11px] text-slate-500 bg-white/5 px-3 py-1 rounded-full">
+                              {diaVe(m.creada)}
+                            </span>
+                          </div>
+                        )}
+                        <div className={`flex mb-2 ${esCliente ? 'justify-end' : 'justify-start'}`}>
+                          <div
+                            className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${
+                              esCliente
+                                ? 'bg-neon-violet text-white rounded-br-md'
+                                : 'bg-white/10 text-slate-100 rounded-bl-md'
+                            }`}
                           >
-                            {horaVe(m.creada)}
-                          </p>
+                            {!esCliente && (
+                              <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-neon-cyan mb-1">
+                                <User className="w-3 h-3" /> Cerebro
+                              </p>
+                            )}
+                            <p className="text-sm whitespace-pre-wrap break-words">{m.texto}</p>
+                            <p
+                              className={`text-[10px] mt-1 text-right ${
+                                esCliente ? 'text-white/60' : 'text-slate-500'
+                              }`}
+                            >
+                              {horaVe(m.creada)}
+                            </p>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-                <div ref={finRef} />
+                    );
+                  })}
+                  <div ref={finRef} />
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* ficha superpuesta: se monta encima del chat, no cambia de pantalla */}
+          {fichaAbierta && leadAbierto && (
+            <div className="absolute inset-0 z-30 bg-dark-800/95 backdrop-blur flex flex-col">
+              <div className="shrink-0 px-4 py-3 border-b border-white/10 flex items-center gap-2">
+                <button
+                  onClick={() => setFichaAbierta(false)}
+                  className="p-2 -ml-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition"
+                  title="Volver al chat"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <div className="flex-1 min-w-0">
+                  <p className="text-white font-semibold text-sm truncate">
+                    {diag?.nombre ?? hiloActual?.titulo ?? 'Ficha del cliente'}
+                  </p>
+                  <p className="text-slate-500 text-[11px]">Ficha del cliente</p>
+                </div>
+                <button
+                  onClick={() => setFichaAbierta(false)}
+                  className="p-2 rounded-lg text-slate-500 hover:text-white hover:bg-white/5 transition"
+                  title="Cerrar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              {diag && (
-                <div className="border-t border-white/10 bg-dark-800/60 px-4 py-3 max-w-3xl w-full mx-auto">
-                  <p className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-emerald-400 mb-2">
-                    <FileText className="w-3.5 h-3.5" /> Diagnóstico
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                    <p className="text-slate-400">
-                      <Tag className="w-3 h-3 inline mr-1" />
-                      <span className="text-white">{diag.nombre ?? 'Sin nombre'}</span>
-                      {diag.telefono && <span className="text-slate-500"> · {diag.telefono}</span>}
-                    </p>
-                    <p className="text-slate-400">
-                      Inversión: <span className="text-white">{diag.inversion ?? 'sin definir'}</span>
-                    </p>
-                    <p className="text-slate-400 sm:col-span-2">
-                      <span className="text-slate-500">Dolor:</span>{' '}
-                      <span className="text-slate-200">“{diag.dolor}”</span>
-                    </p>
-                    {diag.intentos && (
-                      <p className="text-slate-400 sm:col-span-2">
-                        <span className="text-slate-500">Intentos:</span> {diag.intentos}
-                      </p>
-                    )}
-                    {diag.impacto && (
-                      <p className="text-slate-400 sm:col-span-2">
-                        <span className="text-slate-500">Si no lo resuelve:</span> {diag.impacto}
-                      </p>
-                    )}
+              <div className="flex-1 overflow-y-auto p-4">
+                <div className="max-w-xl mx-auto space-y-3">
+                  <div className="glass-card rounded-xl p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-white font-semibold">
+                          {diag?.nombre ?? 'Sin nombre todavía'}
+                        </p>
+                        {diag?.telefono && (
+                          <p className="text-slate-400 text-sm mt-0.5">{diag.telefono}</p>
+                        )}
+                        <p className="text-slate-600 text-[11px] font-mono mt-1">{leadAbierto}</p>
+                      </div>
+                      <Etiqueta estado={hiloActual?.estado ?? 'nueva'} />
+                    </div>
                   </div>
+
+                  {!diag && (
+                    <div className="rounded-xl border border-white/10 p-4 text-center">
+                      <p className="text-slate-400 text-sm">
+                        Este cliente aún no llenó el diagnóstico.
+                      </p>
+                      <p className="text-slate-600 text-xs mt-1">
+                        Cuando lo haga, aquí verás su dolor y su inversión.
+                      </p>
+                    </div>
+                  )}
+
+                  {diag && (
+                    <div className="glass-card rounded-xl divide-y divide-white/5">
+                      <div className="px-4 py-3">
+                        <p className="text-[10px] uppercase tracking-wide text-slate-500 mb-1">
+                          Qué le duele
+                        </p>
+                        <p className="text-slate-200 text-sm">“{diag.dolor}”</p>
+                      </div>
+                      <div className="px-4 py-3">
+                        <p className="text-[10px] uppercase tracking-wide text-slate-500 mb-1">
+                          Inversión prevista
+                        </p>
+                        <p className="text-white text-sm">{diag.inversion ?? 'sin definir'}</p>
+                      </div>
+                      {diag.intentos && (
+                        <div className="px-4 py-3">
+                          <p className="text-[10px] uppercase tracking-wide text-slate-500 mb-1">
+                            Qué intentó antes
+                          </p>
+                          <p className="text-slate-200 text-sm">{diag.intentos}</p>
+                        </div>
+                      )}
+                      {diag.impacto && (
+                        <div className="px-4 py-3">
+                          <p className="text-[10px] uppercase tracking-wide text-slate-500 mb-1">
+                            Si no lo resuelve
+                          </p>
+                          <p className="text-slate-200 text-sm">{diag.impacto}</p>
+                        </div>
+                      )}
+                      <div className="px-4 py-3">
+                        <p className="text-[10px] uppercase tracking-wide text-slate-500 mb-1">
+                          Diagnóstico llenado
+                        </p>
+                        <p className="text-slate-400 text-sm">
+                          {diaVe(diag.creada)} · {horaVe(diag.creada)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-slate-600 text-xs text-center px-4">
+                    Solo lectura. Para marcar el estado o responder, se hace por el cerebro.
+                  </p>
                 </div>
-              )}
-            </>
+              </div>
+            </div>
           )}
         </section>
       </div>
