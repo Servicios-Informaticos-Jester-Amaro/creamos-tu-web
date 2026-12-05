@@ -272,7 +272,7 @@ export default function Panel() {
         </div>
       </header>
 
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 relative">
         {/* barra delgada de iconos: siempre visible, también en el teléfono */}
         <nav className="shrink-0 w-14 border-r border-white/10 bg-dark-800/60 flex flex-col items-center py-3 gap-1">
           <button
@@ -401,8 +401,8 @@ export default function Panel() {
           </div>
         </aside>
 
-        {/* chat + ficha superpuesta */}
-        <section className="relative flex-1 flex flex-col min-w-0 min-h-0">
+        {/* chat */}
+        <section className="flex-1 flex flex-col min-w-0 min-h-0">
           {!leadAbierto && (
             <div className="flex-1 flex items-center justify-center p-8">
               <div className="text-center">
@@ -499,7 +499,7 @@ export default function Panel() {
 
           {/* ficha superpuesta: se monta encima del chat, no cambia de pantalla */}
           {fichaAbierta && !leadAbierto && (
-            <div className="absolute inset-0 z-30 bg-dark-800/95 backdrop-blur flex flex-col">
+            <div className="absolute inset-0 left-14 z-30 bg-dark-800/95 backdrop-blur flex flex-col">
               <div className="shrink-0 px-4 py-3 border-b border-white/10 flex items-center gap-2">
                 <button
                   onClick={() => setFichaAbierta(false)}
@@ -537,7 +537,7 @@ export default function Panel() {
           )}
 
           {fichaAbierta && leadAbierto && (
-            <div className="absolute inset-0 z-30 bg-dark-800/95 backdrop-blur flex flex-col">
+            <div className="absolute inset-0 left-14 z-30 bg-dark-800/95 backdrop-blur flex flex-col">
               <div className="shrink-0 px-4 py-3 border-b border-white/10 flex items-center gap-2">
                 <button
                   onClick={() => setFichaAbierta(false)}
