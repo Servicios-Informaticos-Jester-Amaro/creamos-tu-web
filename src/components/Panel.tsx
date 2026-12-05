@@ -295,13 +295,12 @@ export default function Panel() {
 
           <button
             onClick={() => setFichaAbierta((v) => !v)}
-            disabled={!leadAbierto}
             className={`w-10 h-10 rounded-xl flex items-center justify-center transition ${
               fichaAbierta
                 ? 'bg-neon-cyan/20 text-neon-cyan'
-                : 'text-slate-400 hover:text-white hover:bg-white/5 disabled:opacity-30 disabled:hover:bg-transparent'
+                : 'text-slate-400 hover:text-white hover:bg-white/5'
             }`}
-            title="Ficha del cliente"
+            title={leadAbierto ? 'Ficha del cliente' : 'Ficha del cliente (abre una conversación)'}
           >
             <User className="w-5 h-5" />
           </button>
@@ -499,6 +498,44 @@ export default function Panel() {
           )}
 
           {/* ficha superpuesta: se monta encima del chat, no cambia de pantalla */}
+          {fichaAbierta && !leadAbierto && (
+            <div className="absolute inset-0 z-30 bg-dark-800/95 backdrop-blur flex flex-col">
+              <div className="shrink-0 px-4 py-3 border-b border-white/10 flex items-center gap-2">
+                <button
+                  onClick={() => setFichaAbierta(false)}
+                  className="p-2 -ml-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition"
+                  title="Volver"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <p className="text-white font-semibold text-sm flex-1">Ficha del cliente</p>
+                <button
+                  onClick={() => setFichaAbierta(false)}
+                  className="p-2 rounded-lg text-slate-500 hover:text-white hover:bg-white/5 transition"
+                  title="Cerrar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 flex items-center justify-center p-8">
+                <div className="text-center max-w-xs">
+                  <MessageSquare className="w-10 h-10 text-slate-700 mx-auto mb-4" />
+                  <p className="text-slate-300 text-sm font-medium">Abre una conversación primero</p>
+                  <p className="text-slate-500 text-xs mt-2">
+                    Elige un cliente de la lista para ver su ficha.
+                  </p>
+                  <button
+                    onClick={() => setFichaAbierta(false)}
+                    className="mt-5 px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-sm hover:bg-white/10 transition"
+                  >
+                    Ver conversaciones
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {fichaAbierta && leadAbierto && (
             <div className="absolute inset-0 z-30 bg-dark-800/95 backdrop-blur flex flex-col">
               <div className="shrink-0 px-4 py-3 border-b border-white/10 flex items-center gap-2">
