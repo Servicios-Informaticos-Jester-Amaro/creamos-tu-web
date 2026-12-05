@@ -3,3 +3,6 @@ node_modules/
 *.log
 dist/
 *.tsbuildinfo
+
+# variables del buceo (llaves reales, nunca al repo)
+buceo/buceo.env
