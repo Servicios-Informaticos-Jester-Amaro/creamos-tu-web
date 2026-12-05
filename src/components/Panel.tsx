@@ -294,7 +294,7 @@ export default function Panel() {
           </button>
 
           <button
-            onClick={() => setFichaAbierta((v) => !v)}
+            onClick={() => setFichaAbierta(true)}
             className={`w-10 h-10 rounded-xl flex items-center justify-center transition ${
               fichaAbierta
                 ? 'bg-neon-cyan/20 text-neon-cyan'
@@ -436,7 +436,7 @@ export default function Panel() {
                 </div>
                 <Etiqueta estado={hiloActual?.estado ?? 'nueva'} />
                 <button
-                  onClick={() => setFichaAbierta((v) => !v)}
+                  onClick={() => setFichaAbierta(true)}
                   className="p-2 rounded-lg text-slate-400 hover:text-neon-cyan hover:bg-white/5 transition"
                   title="Ficha del cliente"
                 >
