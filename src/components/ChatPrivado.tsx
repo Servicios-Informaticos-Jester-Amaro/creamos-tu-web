@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Send, ArrowLeft, ShieldCheck } from 'lucide-react';
 import {
   agregarMensajeRemoto,
-  conversacionActiva,
   crearConversacionRemota,
   detectarNombre,
   diaDe,
@@ -10,6 +9,7 @@ import {
   horaDe,
   leadValido,
   marcarActiva,
+  nuevoLeadId,
   obtenerConversacionRemota,
   type Conversacion,
 } from '../lib/chat';
@@ -89,11 +89,23 @@ export default function ChatPrivado() {
 
     async function arrancar() {
       const params = new URLSearchParams(window.location.search);
-      const lead = params.get('lead') ?? conversacionActiva();
+      const delEnlace = params.get('lead');
+
+      // Con ?lead= en la URL: esa conversacion, la que trajo el Partner.
+      // Sin ?lead=: lead NUEVO. Nunca se reabre el ultimo del navegador:
+      // un cliente que entra sin enlace jamas debe ver un hilo ajeno.
+      const lead = delEnlace ?? nuevoLeadId();
 
       if (!lead || !leadValido(lead)) {
         if (vivo) setLeadInvalido(true);
         return;
+      }
+
+      // Dejar el lead en la URL: si recarga, sigue en SU conversacion.
+      if (!delEnlace) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('lead', lead);
+        window.history.replaceState(null, '', url.toString());
       }
 
       // Primero intenta el servidor; si no hay, sigue con el navegador.
