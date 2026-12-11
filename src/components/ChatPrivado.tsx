@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Send, ArrowLeft, ShieldCheck } from 'lucide-react';
 import {
+  abrirHilo,
   agregarMensajeRemoto,
-  crearConversacionRemota,
   detectarNombre,
   diaDe,
   etiquetaDia,
@@ -11,6 +11,7 @@ import {
   marcarActiva,
   nuevoLeadId,
   obtenerConversacionRemota,
+  SinAcceso,
   type Conversacion,
 } from '../lib/chat';
 import { desbloquearAudio, sonarEntrada } from '../lib/sonido';
@@ -108,24 +109,52 @@ export default function ChatPrivado() {
         window.history.replaceState(null, '', url.toString());
       }
 
-      // Primero intenta el servidor; si no hay, sigue con el navegador.
-      const existente = await obtenerConversacionRemota(lead);
-      if (!vivo) return;
+      // Paso 5: sin el token de este hilo no se abre nada.
+      // El token lo emite la base la primera vez y se guarda en el navegador.
+      try {
+        const token = await abrirHilo(lead);
+        if (!vivo) return;
 
-      if (existente) {
-        marcarVistos(existente);
-        setConv(existente);
-        convRef.current = existente;
+        const existente = await obtenerConversacionRemota(lead);
+        if (!vivo) return;
+
+        if (existente && existente.mensajes.length > 0) {
+          marcarVistos(existente);
+          setConv(existente);
+          convRef.current = existente;
+          marcarActiva(lead);
+          return;
+        }
+
+        // Hilo recien creado: la cabecera ya existe, el saludo lo pone el buceo.
+        const inicial: Conversacion = {
+          lead,
+          titulo: 'Visitante',
+          mensajes: [{ id: `${Date.now()}-apertura`, autor: 'cerebro', texto: SALUDO, ts: Date.now() }],
+          creada: Date.now(),
+          actualizada: Date.now(),
+        };
+        marcarVistos(inicial);
+        setConv(inicial);
+        convRef.current = inicial;
         marcarActiva(lead);
-        return;
+        void token;
+      } catch (e) {
+        if (!vivo) return;
+        if (e instanceof SinAcceso) {
+          setLeadInvalido(true);
+          return;
+        }
+        // Fallo de red: se sigue en memoria, el buceo contestara al volver.
+        const local = await obtenerConversacionRemota(lead);
+        if (!vivo) return;
+        if (local) {
+          marcarVistos(local);
+          setConv(local);
+          convRef.current = local;
+          marcarActiva(lead);
+        }
       }
-
-      const nueva = await crearConversacionRemota(lead, SALUDO);
-      if (!vivo) return;
-      marcarVistos(nueva);
-      setConv(nueva);
-      convRef.current = nueva;
-      marcarActiva(lead);
     }
 
     void arrancar();
@@ -276,10 +305,18 @@ export default function ChatPrivado() {
     // Nombre para el panel: solo se calcula si aun dice "Visitante".
     const sugerido = conv.titulo === 'Visitante' ? detectarNombre(limpio) : null;
 
-    const actualizada = await agregarMensajeRemoto(lead, 'cliente', limpio, sugerido);
-    if (actualizada) {
-      setConv({ ...actualizada });
-      convRef.current = actualizada;
+    try {
+      const actualizada = await agregarMensajeRemoto(lead, 'cliente', limpio, sugerido);
+      if (actualizada) {
+        setConv({ ...actualizada });
+        convRef.current = actualizada;
+      }
+    } catch (err) {
+      if (err instanceof SinAcceso) {
+        setLeadInvalido(true);
+        return;
+      }
+      throw err;
     }
 
     // Si el cerebro estaba por contestar, este mensaje reinicia la espera.

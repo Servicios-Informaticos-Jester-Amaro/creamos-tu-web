@@ -83,6 +83,51 @@ export function leadValido(lead: string): boolean {
 }
 
 /* ------------------------------------------------------------------ */
+/* Token secreto del hilo (paso 5, 2026-12-11)                         */
+/*                                                                     */
+/* La clave publica de Supabase ya NO da acceso a las tablas. Para     */
+/* leer o escribir hay que mandar el chat_token, que lo emite la base  */
+/* al crear el hilo y solo se muestra a quien lo creo.                 */
+/* Se guarda en localStorage porque el enlace pasa por el formulario   */
+/* y puede volver sin el.                                              */
+/* ------------------------------------------------------------------ */
+
+const CLAVE_TOKENS = 'ctw_chat_tokens_v1';
+
+function leerTokens(): Record<string, string> {
+  try {
+    const crudo = localStorage.getItem(CLAVE_TOKENS);
+    if (!crudo) return {};
+    const datos = JSON.parse(crudo);
+    return typeof datos === 'object' && datos !== null ? datos : {};
+  } catch {
+    return {};
+  }
+}
+
+export function guardarToken(lead: string, token: string): void {
+  try {
+    const todos = leerTokens();
+    todos[lead] = token;
+    localStorage.setItem(CLAVE_TOKENS, JSON.stringify(todos));
+  } catch {
+    /* modo privado: el token vive solo en la URL */
+  }
+}
+
+export function tokenDe(lead: string): string | null {
+  return leerTokens()[lead] ?? null;
+}
+
+/** Marca de "no hay acceso": distinta de "fallo de red". */
+export class SinAcceso extends Error {
+  constructor() {
+    super('sin acceso a este hilo');
+    this.name = 'SinAcceso';
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Lectura                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -95,31 +140,23 @@ interface FilaMensaje {
 }
 
 /** Trae el hilo completo desde Supabase. Devuelve null si falla. */
-async function leerDeBase(lead: string): Promise<Conversacion | null> {
+/** Trae el hilo con lead + token. Lanza SinAcceso si el token no vale. */
+async function leerDeBase(lead: string, token: string): Promise<Conversacion | null> {
   if (!supabase) return null;
 
-  const { data: cabecera, error: errCab } = await supabase
-    .from('conversaciones')
-    .select('lead_id, titulo, creada, actualizada')
-    .eq('lead_id', lead)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc('chat_hilo', {
+    p_lead: lead,
+    p_token: token,
+  });
 
-  if (errCab) return null;
-
-  if (!cabecera) {
-    // El cliente entro con un enlace que aun no existe en la base.
+  // 42501 = la base nego el acceso: el llamador no tiene el token.
+  if (error) {
+    if ((error as { code?: string }).code === '42501') throw new SinAcceso();
     return null;
   }
 
-  const { data: filas, error: errMsg } = await supabase
-    .from('mensajes')
-    .select('id, lead_id, autor, texto, creada')
-    .eq('lead_id', lead)
-    .order('creada', { ascending: true });
-
-  if (errMsg) return null;
-
-  const mensajes: Mensaje[] = (filas as FilaMensaje[] | null ?? []).map((f) => ({
+  const filas = (data as FilaMensaje[] | null) ?? [];
+  const mensajes: Mensaje[] = filas.map((f) => ({
     id: String(f.id),
     autor: f.autor,
     texto: f.texto,
@@ -127,19 +164,22 @@ async function leerDeBase(lead: string): Promise<Conversacion | null> {
   }));
 
   return {
-    lead: cabecera.lead_id,
-    titulo: cabecera.titulo,
+    lead,
+    titulo: 'Visitante',
     mensajes,
-    creada: new Date(cabecera.creada).getTime(),
-    actualizada: new Date(cabecera.actualizada).getTime(),
+    creada: mensajes[0]?.ts ?? Date.now(),
+    actualizada: mensajes[mensajes.length - 1]?.ts ?? Date.now(),
   };
 }
 
-/** Obtiene la conversacion: primero la base, luego el navegador. */
+/** Obtiene la conversacion: primero la base (con token), luego el navegador. */
 export async function obtenerConversacionRemota(lead: string): Promise<Conversacion | null> {
   if (baseDisponible) {
-    const deBase = await leerDeBase(lead);
-    if (deBase) return deBase;
+    const token = tokenDe(lead);
+    if (token) {
+      const deBase = await leerDeBase(lead, token);
+      if (deBase) return deBase;
+    }
   }
   return leerTodas()[lead] ?? null;
 }
@@ -148,42 +188,30 @@ export async function obtenerConversacionRemota(lead: string): Promise<Conversac
 /* Escritura                                                           */
 /* ------------------------------------------------------------------ */
 
-/** Crea la conversacion con el saludo del cerebro. */
-export async function crearConversacionRemota(
-  lead: string,
-  saludo: string,
-): Promise<Conversacion> {
-  const ahora = Date.now();
+/**
+ * Abre el hilo. Devuelve el token nuevo si acaba de crearse.
+ * Si el hilo ya existe, la base exige su token: sin el, lanza SinAcceso.
+ */
+export async function abrirHilo(lead: string): Promise<string | null> {
+  if (!baseDisponible || !supabase) return null;
 
-  if (baseDisponible && supabase) {
-    const { error: errCab } = await supabase
-      .from('conversaciones')
-      .insert({ lead_id: lead, titulo: 'Visitante', origen: 'chat' });
+  const { data, error } = await supabase.rpc('chat_abrir', {
+    p_lead: lead,
+    p_token: tokenDe(lead),
+  });
 
-    // 23505 = ya existe: el cliente recargo la pagina, no es un error.
-    if (!errCab || errCab.code === '23505') {
-      const { data: fila, error: errMsg } = await supabase
-        .from('mensajes')
-        .insert({ lead_id: lead, autor: 'cerebro', texto: saludo })
-        .select('id, creada')
-        .maybeSingle();
-
-      if (!errMsg && fila) {
-        return {
-          lead,
-          titulo: 'Visitante',
-          mensajes: [
-            { id: String(fila.id), autor: 'cerebro', texto: saludo, ts: new Date(fila.creada).getTime() },
-          ],
-          creada: ahora,
-          actualizada: ahora,
-        };
-      }
-    }
-    // Si algo fallo, caemos al modo local mas abajo.
+  if (error) {
+    if ((error as { code?: string }).code === '42501') throw new SinAcceso();
+    return null;
   }
 
-  return crearConversacion(lead, saludo);
+  const fila = (Array.isArray(data) ? data[0] : data) as
+    | { chat_token?: string; es_nueva?: boolean }
+    | null;
+
+  const token = fila?.chat_token;
+  if (token) guardarToken(lead, token);
+  return token ?? null;
 }
 
 /**
@@ -194,49 +222,39 @@ export async function agregarMensajeRemoto(
   lead: string,
   autor: Autor,
   texto: string,
-  tituloSugerido?: string | null,
+  _tituloSugerido?: string | null,
 ): Promise<Conversacion | null> {
   if (baseDisponible && supabase) {
-    const { data: fila, error } = await supabase
-      .from('mensajes')
-      .insert({ lead_id: lead, autor, texto })
-      .select('id, creada')
-      .maybeSingle();
+    const token = tokenDe(lead);
+    if (!token) throw new SinAcceso();
 
-    if (!error && fila) {
-      const parche: Record<string, unknown> = { actualizada: new Date().toISOString() };
-      if (tituloSugerido) parche.titulo = tituloSugerido;
+    const { error } = await supabase.rpc('chat_escribir', {
+      p_lead: lead,
+      p_token: token,
+      p_texto: texto,
+    });
 
-      await supabase.from('conversaciones').update(parche).eq('lead_id', lead);
-
-      const completa = await leerDeBase(lead);
-      if (completa) return completa;
+    if (error) {
+      if ((error as { code?: string }).code === '42501') throw new SinAcceso();
+      return null;
     }
-    // Si fallo, escribimos tambien en local para no perder el texto.
+
+    // La base fuerza autor='cliente'. Si quien escribe es el cerebro,
+    // se usa el modo local hasta que el buceo lo recoja de la cola.
+    if (autor === 'cerebro') return agregarMensaje(lead, autor, texto);
+
+    const completa = await leerDeBase(lead, token);
+    if (completa) return completa;
   }
 
   return agregarMensaje(lead, autor, texto);
 }
 
-/** Lista de conversaciones para el panel: primero la base, luego el navegador. */
+/**
+ * El listado de hilos ya no esta abierto a la clave publica.
+ * El panel del CEO lo obtiene por su propia sesion (lib/panel.ts).
+ */
 export async function listarConversacionesRemotas(): Promise<Conversacion[]> {
-  if (baseDisponible && supabase) {
-    const { data, error } = await supabase
-      .from('conversaciones')
-      .select('lead_id, titulo, creada, actualizada')
-      .order('actualizada', { ascending: false })
-      .limit(200);
-
-    if (!error && data) {
-      return data.map((c) => ({
-        lead: c.lead_id,
-        titulo: c.titulo,
-        mensajes: [],
-        creada: new Date(c.creada).getTime(),
-        actualizada: new Date(c.actualizada).getTime(),
-      }));
-    }
-  }
   return listarConversaciones();
 }
 
