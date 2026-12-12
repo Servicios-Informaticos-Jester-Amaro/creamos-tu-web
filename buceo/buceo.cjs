@@ -269,11 +269,75 @@ const REGLAS_SIN_MULETILLAS = [
 ].join('\n- ');
 
 /**
+ * Lo que el cliente YA dijo (2026-12-12). El CEO probó el chat y el bot
+ * volvió a preguntar los productos después de que él contestara "ya te los
+ * dije", y preguntó el nombre después de reconocer que no había. Además
+ * contestó "Tranquilo" a un cliente molesto.
+ * Esto no se arregla solo con el prompt: la lista de datos ya dichos se
+ * calcula por código y se inyecta como bloque de NO PREGUNTAR.
+ */
+const REGLAS_NO_REPETIR_DATOS = (yaDichos) =>
+  yaDichos.length
+    ? [
+        'El cliente YA contó esto en el hilo. Es información suya, no se pregunta otra vez:',
+        ...yaDichos.map((d) => `  · ${d}`),
+        '',
+        'Si necesitas confirmar algo ya dicho, retómalo citándolo ("lo que me contaste de..."), NUNCA lo preguntes como si fuera nuevo.',
+        'Si el cliente dice que no lo tiene o que no lo sabe (sin nombre, sin local, sin redes), se acepta y se sigue: se resuelve después. No se insiste.',
+      ].join('\n')
+    : '';
+
+/** Tono: el cliente molesto no se calma con diminutivos ni "tranquilo". */
+const REGLAS_TONO = [
+  'Si el cliente corrige, se molesta o dice "ya te lo dije": NO lo calmes con "tranquilo", "no se preocupe" ni diminutivos.',
+  'Reconoce el error en una palabra ("cierto", "tienes razón") y sigue con la conversación usando ese dato. Nada de disculpas largas.',
+].join('\n- ');
+
+/**
+ * Datos que el cliente ya puso en su propio texto (2026-12-12).
+ * Se detectan con patrones sencillos sobre lo que escribió el cliente y se
+ * enumeran al modelo. Es deliberadamente conservador: si no hay certeza, no
+ * se marca, porque marcar de más le impediría preguntar lo que falta.
+ */
+function datosYaDichos(historial) {
+  const delCliente = historial
+    .filter((m) => m.autor === 'cliente')
+    .map((m) => m.texto.toLowerCase())
+    .join(' ');
+
+  const out = [];
+  if (/vendo|comerciante|tengo un negocio|mi negocio|tienda/.test(delCliente)) {
+    out.push('que es comerciante o tiene un negocio');
+  }
+  if (/producto|art[ií]culo|mercanc[ií]a|catálogo|catalogo/.test(delCliente)) {
+    out.push('que vende productos (ya dijo cuáles: NO vuelvas a preguntar el tipo de producto)');
+  }
+  const sinNombre = /no tengo nombre|no tiene nombre|sin nombre|no le he puesto nombre/.test(delCliente);
+  if (sinNombre) {
+    out.push('que NO tiene nombre para el negocio: quedó aceptado, se define al crear la web');
+  } else if (/se llama|mi negocio es|la tienda se llama/.test(delCliente)) {
+    out.push('el nombre de su negocio');
+  }
+  if (/solo por whatsapp|por whatsapp|estados|whatsap/.test(delCliente)) {
+    out.push('que vende solo por WhatsApp / publicando estados');
+  }
+  if (/no tengo local|sin local|no tengo tienda f[ií]sica/.test(delCliente)) {
+    out.push('que NO tiene local físico');
+  } else if (/tengo local|tengo tienda|local f[ií]sico/.test(delCliente)) {
+    out.push('que tiene local físico');
+  }
+  if (/entrego|delivery|domicilio|personalmente/.test(delCliente)) {
+    out.push('cómo entrega los pedidos');
+  }
+  return out;
+}
+
+/**
  * Pide la respuesta al modelo.
  * @param {Array<{autor:string,texto:string}>} historial
  * @param {string} leadId  el lead de ESTA conversación (para el enlace real)
  */
-async function pensar(historial, leadId, aviso = null) {
+async function pensar(historial, leadId, aviso = null, diagnostico = null) {
   const yaSaludo = historial.some(
     (m) => m.autor === 'cerebro' && /^hola, soy el asistente/i.test(m.texto.trim()),
   );
@@ -365,11 +429,25 @@ async function pensar(historial, leadId, aviso = null) {
     REGLAS_SIN_MULETILLAS,
     REGLAS_PRECIO,
     REGLAS_ROL,
+    REGLAS_TONO,
     reglasEnlace,
     yaSaludo ? REGLAS_SIN_SALUDO : null,
   ]
     .filter(Boolean)
     .join('\n- ');
+
+  // 2026-12-12: qué datos ya contó el cliente, calculados por código.
+  // El modelo no los deduce del historial; se le dan servidos.
+  const yaDichos = datosYaDichos(historial);
+  const reglasDatos = REGLAS_NO_REPETIR_DATOS(yaDichos);
+
+  // Si ya llenó el formulario, el bot lo sabe y deja de pedirlo.
+  const reglasFormulario = diagnostico
+    ? [
+        'El cliente YA llenó el formulario de diagnóstico. NO le pases el enlace otra vez ni le pidas que lo llene.',
+        'Agradece su tiempo y dile que el equipo comercial lo contacta por el teléfono que dejó. Si necesita algo más, sigue atendiendo con normalidad.',
+      ].join('\n')
+    : '';
 
   const mensajes = [
     {
@@ -377,6 +455,8 @@ async function pensar(historial, leadId, aviso = null) {
       content:
         `${leerPrompt()}\n\n---\n## REGLAS DE ESTE CANAL (prevalecen)\n- ${reglas}` +
         `\n\n## LO QUE YA PASÓ EN ESTE HILO\n${reglasHilo}` +
+        (reglasDatos ? `\n\n## DATOS QUE EL CLIENTE YA DIO\n${reglasDatos}` : '') +
+        (reglasFormulario ? `\n\n## FORMULARIO YA COMPLETADO\n${reglasFormulario}` : '') +
         (reglasNoRepetir ? `\n\n## NO REPETIR\n${reglasNoRepetir}` : '') +
         (aviso ? `\n\n## CORRECCIÓN OBLIGATORIA PARA ESTA RESPUESTA\n${aviso}` : ''),
     },
@@ -451,7 +531,18 @@ async function atenderUno(pendiente) {
 
     // 3. Pensar.
     const arranque = Date.now();
-    let respuesta = await pensar(historial, lead_id);
+    // 2026-12-12: ¿ya llenó el formulario? Si sí, el bot deja de pedirlo.
+    let diagnostico = null;
+    try {
+      const d = await rest(
+        `diagnosticos?lead_id=eq.${encodeURIComponent(lead_id)}&select=lead_id,nombre,creada&limit=1`,
+      );
+      diagnostico = Array.isArray(d) && d.length ? d[0] : null;
+    } catch {
+      /* si falla, se atiende igual: solo no se enterará del formulario */
+    }
+
+    let respuesta = await pensar(historial, lead_id, null, diagnostico);
 
     // 3.b Anti-repetición por código (2026-12-10). Antes se comparaba por
     // igualdad exacta y el modelo cambiaba una coma: jamás se disparaba.

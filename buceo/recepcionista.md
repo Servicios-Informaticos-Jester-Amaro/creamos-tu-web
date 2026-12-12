@@ -81,6 +81,8 @@ De lo que el cliente escribe, extraes los campos obligatorios para registrarlo e
 
 > **Regla de preguntas (importante):** nunca lanzas una lista de 5 preguntas. Una por mensaje, con conversación en medio. El cliente que siente interrogatorio se va.
 
+> **Regla de no repetir (2026-12-12, tras una prueba real del CEO):** si el cliente ya contestó algo, **ese dato está dicho y no se vuelve a preguntar**. Si responde "ya te lo dije", tienes un error: reconócelo en una palabra y sigue con ese dato. Si dice que no lo tiene o que no lo sabe (sin nombre, sin local, sin redes), **se acepta tal cual** y se resuelve después. Insistir es la forma más rápida de perder al cliente.
+
 | Campo | Descripción | Obligatorio |
 | --- | --- | --- |
 | `lead_id` | **Lo generas tú** al registrar. Formato: `L-AAAAMMDD-HHMM-XXXX` (fecha, hora UTC y 4 caracteres al azar). Es el identificador único que usa el Vendedor para seguir el lead. Nunca se repite. | ✅ |

@@ -7,9 +7,13 @@
  * Vendedor pueda abrir citando las palabras del cliente.
  *
  * Si Supabase no está disponible, no pasa nada: la hoja sigue igual.
+ *
+ * 2026-12-12 (paso 6): la tabla ya NO acepta select/insert/update desde
+ * el navegador. Se guarda y se lee por función, con el token del hilo.
  */
 
 import { supabase, baseDisponible } from './supabase';
+import { tokenDe, SinAcceso } from './chat';
 
 export interface Diagnostico {
   lead_id: string;
@@ -38,22 +42,23 @@ export async function guardarDiagnostico(
 ): Promise<boolean> {
   if (!baseDisponible || !supabase) return false;
 
-  const fila = {
-    lead_id: leadId,
-    nombre: datos.nombre || null,
-    telefono: datos.telefono || null,
-    dolor: datos.dolor,
-    intentos: datos.intentos || null,
-    impacto: datos.impacto || null,
-    inversion: datos.inversion || null,
-    creada: new Date().toISOString(),
-  };
+  const token = tokenDe(leadId);
+  // Sin token no hay forma de probar que este navegador es el del hilo.
+  if (!token) return false;
 
-  // Un diagnóstico por lead: onConflict actualiza si ya lo llenó antes.
-  const { error } = await supabase
-    .from('diagnosticos')
-    .upsert(fila, { onConflict: 'lead_id' });
+  const { error } = await supabase.rpc('diag_guardar', {
+    p_lead: leadId,
+    p_token: token,
+    p_nombre: datos.nombre || '',
+    p_telefono: datos.telefono || '',
+    p_dolor: datos.dolor,
+    p_intentos: datos.intentos || null,
+    p_impacto: datos.impacto || null,
+    p_inversion: datos.inversion || null,
+  });
 
+  // La hoja de Google sigue siendo el registro oficial: si la base falla,
+  // el envío no se cancela.
   return !error;
 }
 
@@ -61,12 +66,20 @@ export async function guardarDiagnostico(
 export async function leerDiagnostico(leadId: string): Promise<Diagnostico | null> {
   if (!baseDisponible || !supabase) return null;
 
-  const { data, error } = await supabase
-    .from('diagnosticos')
-    .select('lead_id, nombre, telefono, dolor, intentos, impacto, inversion, creada')
-    .eq('lead_id', leadId)
-    .maybeSingle();
+  const token = tokenDe(leadId);
+  if (!token) return null;
 
-  if (error || !data) return null;
-  return data as Diagnostico;
+  const { data, error } = await supabase.rpc('diag_leer', {
+    p_lead: leadId,
+    p_token: token,
+  });
+
+  if (error) {
+    if ((error as { code?: string }).code === '42501') throw new SinAcceso();
+    return null;
+  }
+
+  const fila = (Array.isArray(data) ? data[0] : data) as Omit<Diagnostico, 'lead_id'> | null;
+  if (!fila) return null;
+  return { lead_id: leadId, ...fila };
 }
