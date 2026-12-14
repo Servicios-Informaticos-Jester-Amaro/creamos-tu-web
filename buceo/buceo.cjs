@@ -321,13 +321,28 @@ function datosYaDichos(historial) {
   if (/solo por whatsapp|por whatsapp|estados|whatsap/.test(delCliente)) {
     out.push('que vende solo por WhatsApp / publicando estados');
   }
-  if (/no tengo local|sin local|no tengo tienda f[ií]sica/.test(delCliente)) {
-    out.push('que NO tiene local físico');
-  } else if (/tengo local|tengo tienda|local f[ií]sico/.test(delCliente)) {
+  // 2026-12-14 (P2): antes solo se miraba la palabra suelta y la frase real
+  // del cliente ("entrego personalmente") se escapaba → el bot repreguntaba
+  // la entrega. Ahora se mira cómo lo escribe la gente de verdad.
+  const sinLocal =
+    /no tengo local|sin local|no tengo tienda f[ií]sica|trabajo desde (mi )?casa|desde casa|a domicilio|no tengo (un )?local/.test(
+      delCliente,
+    );
+  const conLocal = /tengo local|tengo tienda|local f[ií]sico|tengo un local|tengo mi local/.test(delCliente);
+  if (sinLocal) {
+    out.push('que NO tiene local físico (trabaja desde casa o reparte a domicilio)');
+  } else if (conLocal) {
     out.push('que tiene local físico');
   }
-  if (/entrego|delivery|domicilio|personalmente/.test(delCliente)) {
-    out.push('cómo entrega los pedidos');
+
+  if (
+    /entrego personalmente|lo llevo yo|los llevo yo|a domicilio|delivery|hago delivery|entrego en (la )?puerta|entrego yo|reparto|coordino por whatsapp|voy a domicilio|entrego a domicilio/.test(
+      delCliente,
+    )
+  ) {
+    out.push(
+      'cómo entrega los pedidos (ya lo dijo: NO vuelvas a preguntar si tiene local o si entrega a domicilio)',
+    );
   }
   return out;
 }
