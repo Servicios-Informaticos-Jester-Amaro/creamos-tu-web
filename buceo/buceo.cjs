@@ -137,9 +137,18 @@ function preguntaDeAlcance(historial) {
  * Una sola burbuja, una sola pregunta, y devuelve el foco al dolor
  * (el trabajo del Recepcionista). Devuelve null si no aplica.
  */
+function esPregunta(texto) {
+  if (!texto) return false;
+  // P7 (2026-12-14): antes se buscaba solo el '?' literal. El modelo a veces
+  // cierra la pregunta con el signo de apertura '¿' y sin el de cierre, o usa
+  // U+FF1F (?) de ancho completo. Entonces el turno no se contaba, el bot
+  // seguía preguntando y la conversación se alargaba de más.
+  return /[?¿？]/.test(texto);
+}
+
 function turnoDeRol(historial) {
   const preguntasHechas = historial.filter(
-    (m) => m.autor === 'cerebro' && m.texto.includes('?'),
+    (m) => m.autor === 'cerebro' && esPregunta(m.texto),
   ).length;
   if (!preguntaDeAlcance(historial)) return null;
 
